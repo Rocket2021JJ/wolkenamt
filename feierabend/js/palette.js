@@ -19,8 +19,8 @@ export const PAL = {
   tinte: '#22303A',
 };
 
-// Spielerfarben: 1 Signalrot, 2 Gletscher, 3 Aktenocker
-export const PLAYER_COLS = [PAL.rot, PAL.gletscher, PAL.ocker];
+// Spielerfarben für bis zu 8 Spieler: Signalrot, Gletscher, Aktenocker, Linoleum, Amtsblau, Nuss, Altrosa, Weiss
+export const PLAYER_COLS = [PAL.rot, PAL.gletscher, PAL.ocker, PAL.lino, PAL.blau, PAL.nuss, '#C77A9A', '#E9E6DA'];
 
 // kleiner, reproduzierbarer Zufall (mulberry32)
 export function rng(seed) {

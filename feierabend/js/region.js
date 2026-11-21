@@ -90,6 +90,12 @@ const PL = {
     DE: ['Arbeitsunfall! Ick notier det.', 'Stolperstelle nich jekennzeichnet!', 'Uff. Det jibt n Formular.'],
     DE_S: ['Arbeitsunfall! I schreib des uff.', 'Obacht uff d Schwell!', 'Jesses. Des gibt a Formular.'],
     AT: ['Arbeitsunfall! I notier des.', 'Obacht auf die Schwelln!', 'Jessas. Des gibt a Formular.'] },
+  // Frau Lineal vor dem schiefen Haus
+  schief: {
+    CH: ['Das Fänschter isch drü Millimeter schief! Nöd LN 0815!', 'Wer hät das Huus baut? Ich muess das nomal mässe.', 'Schief! Eifach schief!', 'Do bruuchts e Bewilligung zum Gradrichte.'],
+    DE: ['Det Fenster is drei Millimeter schief! Nich normjerecht!', 'Wer hat det Haus jebaut? Ick muss det nachmessen.', 'Schief! Allet schief!', 'Da brauchense ne Jenehmijung zum Jeradebiegen.'],
+    DE_S: ['Des Fenschter isch drei Millimeter schief! Des goht fei net!', 'Wer hot des Haus baut? Des muss i nachmessa.', 'Schief! Älles schief! Ond d Kehrwoch isch au net gmacht!', 'Ha noi, des isch net im Lot!'],
+    AT: ['Des Fensta is drei Millimeta schief! Net normgerecht!', 'Wer hat des Haus baut? Des muass i nachmessn.', 'Schief! Ois schief, Herrschaftszeitn!', 'Do brauchts a Bewilligung zum Geradebiagn.'] },
   ende: {
     CH: ['Prüefig abgschlosse. Ich chläb Ihne e Chlopfmarke druf.', 'Gmesse, gchlopft, gstämpflet. Fertig.'],
     DE: ['Prüfung abjeschlossen. Ick kleb Ihn ne Klopfmarke druff.', 'Jemessen, jeklopft, jestempelt. Feierabend.'],

@@ -146,6 +146,30 @@ const SONGS = {
   tension: { bpm: 104, beats: 4, style: 'spannung',
     chords: [[E, MIN], [E, MIN], [C, MAJ], [C, MAJ], [A, MIN], [A, MIN], [47, MAJ], [47, MAJ]],
     mel: [[71, 1.5], [72, 0.5], [71, 2], [0, 2], [67, 1], [69, 1], [71, 2], [76, 1.5], [75, 0.5], [76, 2], [0, 2], [72, 1], [71, 1], [69, 2], [0, 4], [0, 8]] },
+  // «Gipfelruf» – Bergdorf, ruhig wie ein Alphorn, B-Dur-artig über F, 3/4
+  berg: { bpm: 76, beats: 3, style: 'titel',
+    chords: [[F, MAJ], [F, MAJ], [C, MAJ], [F, MAJ], [53 + 5, MAJ], [F, MAJ], [C, DOM], [F, MAJ]],
+    mel: [[65, 3], [72, 2], [69, 1], [67, 3], [65, 3], [70, 2], [72, 1], [74, 3], [72, 3], [0, 3], [77, 2], [76, 1], [74, 2], [72, 1], [69, 3], [72, 2], [67, 1], [65, 6], [0, 3]] },
+  // «Hafenwalzer» – Hafenstadt, schunkelnd, D-Dur
+  hafen: { bpm: 112, beats: 3, style: 'walzer',
+    chords: [[D, MAJ], [D, MAJ], [A, DOM], [A, DOM], [A, DOM], [A, DOM], [D, MAJ], [D, MAJ], [G, MAJ], [G, MAJ], [D, MAJ], [D, MAJ], [E, MIN], [A, DOM], [D, MAJ], [D, MAJ]],
+    mel: [[74, 2], [78, 1], [81, 3], [79, 2], [76, 1], [73, 3], [76, 2], [79, 1], [81, 2], [79, 1], [78, 3], [0, 3], [79, 2], [83, 1], [86, 2], [83, 1], [81, 3], [78, 2], [74, 1], [76, 2], [73, 1], [74, 3], [0, 3]] },
+  // «Inselwind» – Leuchtturm-Insel, weit und ruhig, a-Moll nach C
+  insel: { bpm: 70, beats: 4, style: 'ruhig',
+    chords: [[A, MIN], [F, MAJ], [C, MAJ], [G, MAJ], [A, MIN], [F, MAJ], [G, MAJ], [A, MIN]],
+    mel: [[76, 3], [74, 1], [72, 2], [71, 2], [72, 4], [0, 4], [69, 2], [71, 2], [72, 2], [74, 2], [76, 6], [0, 2], [79, 3], [77, 1], [76, 2], [74, 2], [72, 4], [71, 2], [69, 6]] },
+  // «Schichtwechsel» – Industrie, stampfend, c-Moll
+  industrie: { bpm: 112, beats: 4, style: 'spannung',
+    chords: [[C, MIN], [C, MIN], [53 + 3, MAJ], [53 + 3, MAJ], [F, MIN], [F, MIN], [G, DOM], [G, DOM]],
+    mel: [[72, 1], [72, 1], [75, 1], [72, 1], [79, 2], [77, 2], [75, 1], [74, 1], [72, 2], [0, 4], [70, 1], [72, 1], [74, 1], [75, 1], [74, 2], [71, 2], [72, 4], [0, 4]] },
+  // «Waldweg» – Wald, leise, e-Moll, 3/4
+  wald: { bpm: 84, beats: 3, style: 'ruhig',
+    chords: [[E, MIN], [E, MIN], [C, MAJ], [D, MAJ], [E, MIN], [A, MIN], [47, MAJ], [E, MIN]],
+    mel: [[71, 2], [74, 1], [76, 3], [74, 2], [71, 1], [69, 3], [71, 2], [67, 1], [69, 2], [71, 1], [66, 3], [0, 3], [76, 2], [79, 1], [78, 2], [76, 1], [74, 3], [71, 2], [69, 1], [71, 6]] },
+  // «Nachtschicht» – Dorf bei Nacht, sehr ruhig, G-Dur
+  nacht: { bpm: 60, beats: 4, style: 'ruhig',
+    chords: [[G, MAJ], [E, MIN], [C, MAJ], [D, MAJ], [G, MAJ], [C, MAJ], [D, DOM], [G, MAJ]],
+    mel: [[79, 4], [76, 2], [74, 2], [72, 4], [74, 4], [71, 3], [72, 1], [74, 4], [0, 4], [76, 2], [74, 2], [72, 2], [71, 2], [69, 4], [67, 4], [0, 8]] },
   // «Titel» – Menü, Hackbrett allein mit Akkordeon-Teppich
   menu: { bpm: 84, beats: 3, style: 'titel',
     chords: [[G, MAJ], [C, MAJ], [G, MAJ], [D, DOM], [E, MIN], [C, MAJ], [D, DOM], [G, MAJ], [C, MAJ], [G, MAJ], [A, MIN], [D, DOM], [G, MAJ], [E, MIN], [D, DOM], [G, MAJ]],

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BEAMTLI – ein Spiel von Duchy Games</title>
-<meta name="description" content="FEIERABEND: Die Beamtli haben Dienstschluss. Herumtollen, Sachen werfen, Auto fahren, Stempel finden – allein oder zu dritt online.">
+<meta name="description" content="FEIERABEND: Die Beamtli haben Dienstschluss. Herumtollen, Sachen werfen, Auto fahren, Stempel finden – allein oder mit bis zu 8 Leuten online.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Instrument+Serif:ital@1&display=swap">
@@ -30,7 +30,8 @@
 
 
 <div id="hud" class="hidden">
-  <div id="stamps"><b id="stN">0</b> / <span id="stT">25</span> <small>Stempel</small></div>
+  <div id="stamps"><b id="stN">0</b> / <span id="stT">25</span> <small>Stempel</small> <small class="dk">· Enten <span id="dkN">0</span>/<span id="dkT">0</span></small></div>
+  <div id="marken"><b id="mkN">0</b> <small id="mkL">Stempelmarken</small><span id="rang"></span></div>
   <div id="room" class="hidden"></div>
   <div id="hint"></div>
   <div id="charge"><i></i></div>
@@ -39,6 +40,35 @@
   <div id="keys">WASD laufen · Shift rennen · Leertaste springen · Klick aufheben/werfen (halten = fester) · Rechtsklick ablegen · E benutzen/einsteigen · R hinfallen · Q winken · B rufen · Tab Erlebnisse · Esc Menü</div>
 </div>
 
+<div id="amtPanel" class="hidden"><div class="form">
+  <div class="fhead"><span id="apAmt">Gemeindeverwaltung</span><span class="fnr">Formular A-38 · Antrag auf Arbeitsauftrag</span></div>
+  <p class="dim" id="apInfo"></p>
+  <div id="apJobs"></div>
+  <label class="chk"><input type="checkbox" id="apRead"> Ich habe das Formular vollständig gelesen und verstanden.</label>
+  <div class="row"><button id="apClose">Schliessen (E)</button></div>
+  <div id="apStamp" class="hidden">BEWILLIGT</div>
+</div></div>
+<div id="jobBox" class="hidden"><div class="jt"><b id="jobTitle"></b><span id="jobTime">0:00</span></div><div id="jobIntro" class="dim"></div><div id="jobStatus"></div><div id="jobSay" class="hidden"></div></div>
+<div id="report" class="hidden"><div class="form">
+  <div class="fhead"><span id="repTitle">Prüfbericht</span><span class="fnr" id="repBy"></span></div>
+  <table id="repRows"></table>
+  <div class="note"><span id="repNoteL">Note</span><b id="repNote">6</b></div>
+  <p id="repSay" class="dim"></p><p id="repPromo" class="promo"></p>
+  <div id="repStamp" class="stamp">KLOPFMARKE</div>
+  <div class="row"><button id="repOk" class="big">Abheften (E)</button></div>
+</div></div>
+<div id="shopPanel" class="hidden"><div class="form">
+  <div class="fhead"><span>Kleider &amp; Hüte</span><span class="fnr" id="shopInfo"></span></div>
+  <div id="shopTabs" class="row"><button data-t="hats">Hüte</button><button data-t="cols">Farben</button><button data-t="furn">Möbel</button></div>
+  <div id="shopItems"></div>
+  <div class="row"><button id="shopClose">Schliessen (E)</button></div>
+</div></div>
+<div id="homePanel" class="hidden"><div class="form"><div class="fhead"><span>Amtswohnung einrichten</span></div><div id="homeItems" class="row wrap"></div><div class="row"><button id="homeClose">Schliessen</button></div></div></div>
+<div id="formPanel" class="hidden"><div class="form">
+  <div class="fhead"><span>Formular Z-∞ · Antrag auf Fertigstellung dieses Formulars</span><span class="fnr" id="fzPage"></span></div>
+  <div id="fzFields"></div>
+  <div class="row"><button id="fzNext" class="big">Weiter</button><button id="fzClose">Später (Esc)</button></div>
+</div></div>
 <div id="book" class="hidden"><h2>Erlebnisse</h2><div id="bookList"></div><p class="dim">Tab schliesst</p></div>
 
 <div id="menu">
@@ -46,6 +76,8 @@
     <h1>BEAMTLI</h1>
     <p class="sub">Die Beamtli haben Dienstschluss. Jetzt wird herumgetollt.</p>
     <label>Dein Name <input id="name" maxlength="14" placeholder="Beamtli"></label>
+    <div class="row seg" id="landRow"><span class="lbl">Land</span></div>
+    <div class="row seg" id="diaRow"><span class="lbl">Dialekt</span></div>
     <div class="row">
       <button id="bSolo" class="big">Allein spielen</button>
     </div>
@@ -56,7 +88,7 @@
       <button id="bJoin">Beitreten</button>
     </div>
     <p id="msg" class="dim"></p>
-    <div id="resume" class="row hidden"><button id="bBack" class="big">Weiterspielen</button><button id="bLeave">Raum verlassen</button></div>
+    <div id="resume" class="row hidden"><button id="bBack" class="big">Weiterspielen</button><button id="bQuit" class="hidden">Auftrag abbrechen</button><button id="bLeave">Raum verlassen</button></div>
     <div class="row small">
       <label><input type="checkbox" id="mute"> Ton aus</label>
       <label>Musik <input type="range" id="vMusic" min="0" max="1" step="0.05"></label>

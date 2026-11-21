@@ -4,6 +4,7 @@ import { toon, outline } from './toon.js';
 import { C } from './world.js';
 import { groundAt, pushOut, terrainY, SEA } from './solid.js';
 import { rng } from './palette.js';
+import { tint, merge } from './geo.js';
 
 export const GRAV = 22;
 const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -14,7 +15,7 @@ export const KINDS = {
   kiste: { r: 0.42, m: 2, b: 0.25, make(g) { part(B(0.78, 0.78, 0.78), C.holzHell, g); for (const s of [-1, 1]) part(B(0.82, 0.1, 0.1), C.holz, g, 0, s * 0.34, 0.36, { ol: 0 }); part(B(0.1, 0.82, 0.82), C.holz, g, 0, 0, 0, { ol: 0 }).scale.set(1.05, 0.5, 1.01); } },
   ball: { r: 0.33, m: 0.5, b: 0.72, roll: 1, float: 1, make(g) { part(new THREE.IcosahedronGeometry(0.33, 2), C.weiss, g); for (const a of [0, 1.57]) part(new THREE.TorusGeometry(0.335, 0.03, 4, 18), C.rot, g, 0, 0, 0, { ry: a, ol: 0 }); } },
   melone: { r: 0.3, m: 1.2, b: 0.2, roll: 1, float: 1, burst: 12, make(g) { const m = part(new THREE.IcosahedronGeometry(0.3, 2), C.gruen, g); m.scale.set(1.15, 0.95, 0.95); for (let k = 0; k < 4; k++) part(new THREE.TorusGeometry(0.29, 0.02, 3, 16), '#2F5E2C', g, 0, 0, 0, { rx: Math.PI / 2, ry: k * 0.78, ol: 0 }).scale.set(1.15, 1, 0.95); } },
-  zwerg: { r: 0.32, m: 1, b: 0.3, make(g) { part(new THREE.CylinderGeometry(0.2, 0.28, 0.4, 8), C.blau, g, 0, -0.1, 0); part(new THREE.SphereGeometry(0.17, 8, 6), '#F0C9A0', g, 0, 0.18, 0); part(new THREE.ConeGeometry(0.17, 0.4, 8), C.rot, g, 0, 0.45, 0); part(new THREE.ConeGeometry(0.12, 0.22, 6), C.weiss, g, 0, 0.08, 0.13, { rx: Math.PI }); } },
+  zwerg: { merge: 1, r: 0.32, m: 1, b: 0.3, make(g) { part(new THREE.CylinderGeometry(0.2, 0.28, 0.4, 8), C.blau, g, 0, -0.1, 0); part(new THREE.SphereGeometry(0.17, 8, 6), '#F0C9A0', g, 0, 0.18, 0); part(new THREE.ConeGeometry(0.17, 0.4, 8), C.rot, g, 0, 0.45, 0); part(new THREE.ConeGeometry(0.12, 0.22, 6), C.weiss, g, 0, 0.08, 0.13, { rx: Math.PI }); } },
   pylon: { r: 0.28, m: 0.4, b: 0.35, make(g) { part(new THREE.ConeGeometry(0.22, 0.6, 10), '#EE7A2C', g, 0, 0.05, 0); part(new THREE.CylinderGeometry(0.15, 0.17, 0.08, 10), C.weiss, g, 0, 0.08, 0, { ol: 0 }); part(B(0.5, 0.06, 0.5), '#EE7A2C', g, 0, -0.25, 0); } },
   fass: { r: 0.44, m: 3, b: 0.2, roll: 1, float: 1, make(g) { part(new THREE.CylinderGeometry(0.4, 0.4, 0.85, 12), C.rot, g, 0, 0, 0, { rz: Math.PI / 2 }); for (const s of [-1, 0, 1]) part(new THREE.TorusGeometry(0.405, 0.03, 4, 14), C.tinte, g, s * 0.3, 0, 0, { ry: Math.PI / 2, ol: 0 }); } },
   heu: { r: 0.7, m: 4, b: 0.15, big: 1, float: 1, make(g) { part(new THREE.CylinderGeometry(0.7, 0.7, 1.2, 14), '#D8B65A', g, 0, 0, 0, { rz: Math.PI / 2 }); for (const s of [-0.3, 0.3]) part(new THREE.TorusGeometry(0.705, 0.025, 4, 16), '#9C7C3A', g, s, 0, 0, { ry: Math.PI / 2, ol: 0 }); } },
@@ -24,12 +25,45 @@ export const KINDS = {
   kuh: { r: 0.85, m: 25, b: 0.05, alive: 'kuh', heavy: 1, make(g) { part(B(0.9, 0.85, 1.7), C.weiss, g, 0, 0.1, 0); for (const [x, z] of [[0.25, 0.3], [-0.3, -0.4], [0.3, -0.5]]) part(B(0.05, 0.4, 0.45), C.tinte, g, x > 0 ? 0.46 : -0.46, 0.15, z, { ol: 0 }); part(B(0.55, 0.55, 0.6), C.weiss, g, 0, 0.35, 1.05); part(B(0.5, 0.25, 0.2), C.rosa, g, 0, 0.18, 1.38); for (const s of [-1, 1]) { part(B(0.12, 0.65, 0.12), C.weiss, g, s * 0.3, -0.55, 0.6); part(B(0.12, 0.65, 0.12), C.weiss, g, s * 0.3, -0.55, -0.6); part(new THREE.ConeGeometry(0.05, 0.2, 4), C.schnee, g, s * 0.2, 0.7, 1.1, { rz: -s * 0.6, ol: 0 }); } part(new THREE.SphereGeometry(0.1, 6, 4), C.ocker, g, 0, 0.0, 1.3); } },
 };
 
+// Möbel aus den begehbaren Häusern
+Object.assign(KINDS, {
+  stuhl: { r: 0.3, merge: 1, m: 0.8, b: 0.3, make(g) { part(B(0.46, 0.07, 0.46), C.holzHell, g, 0, -0.02, 0); part(B(0.46, 0.5, 0.06), C.holzHell, g, 0, 0.25, -0.2); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) part(B(0.06, 0.3, 0.06), C.holz, g, x * 0.19, -0.2, z * 0.19, { ol: 0 }); } },
+  tisch: { r: 0.48, merge: 1, m: 4, b: 0.15, big: 1, make(g) { part(B(1.2, 0.08, 0.85), C.holzHell, g, 0, 0.12, 0); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) part(B(0.08, 0.6, 0.08), C.holz, g, x * 0.52, -0.2, z * 0.34, { ol: 0 }); part(B(1.24, 0.02, 0.3), C.rot, g, 0, 0.17, 0, { ol: 0 }); } },
+  vase: { r: 0.17, merge: 1, m: 0.4, b: 0.2, burst: 7, splat: ['#3E7FB8', '#F6F3EA'], make(g) { part(new THREE.CylinderGeometry(0.08, 0.14, 0.32, 10), '#3E7FB8', g); part(new THREE.CylinderGeometry(0.1, 0.08, 0.06, 10), '#3E7FB8', g, 0, 0.18, 0, { ol: 0 }); for (let k = 0; k < 3; k++) part(new THREE.IcosahedronGeometry(0.06, 0), [C.rot, '#F2C230', C.rosa][k], g, (k - 1) * 0.06, 0.3, 0, { ol: 0 }); } },
+});
+// Job-Sachen (liegen versteckt im Vorrat und werden für Jobs aktiviert)
+Object.assign(KINDS, {
+  paket: { merge: 1, r: 0.32, m: 1, b: 0.25, make(g) { part(B(0.6, 0.45, 0.5), '#C49A62', g); part(B(0.62, 0.06, 0.1), '#E8D9A8', g, 0, 0.2, 0, { ol: 0 }); part(B(0.1, 0.06, 0.52), '#E8D9A8', g, 0, 0.2, 0, { ol: 0 }); part(B(0.2, 0.12, 0.02), C.weiss, g, 0.12, 0, 0.26, { ol: 0 }); } },
+  paketZ: { merge: 1, r: 0.32, m: 1, b: 0.25, burst: 7, splat: ['#C49A62', '#F6F3EA'], fragile: 1, make(g) { part(B(0.6, 0.45, 0.5), '#C49A62', g); part(B(0.62, 0.14, 0.52), '#C8302C', g, 0, 0, 0, { ol: 0 }); part(new THREE.CylinderGeometry(0.03, 0.06, 0.16, 6), C.weiss, g, 0, 0.27, 0, { ol: 0 }); part(new THREE.SphereGeometry(0.06, 6, 4), C.weiss, g, 0, 0.37, 0, { ol: 0 }); } },
+  sack: { merge: 1, r: 0.32, m: 1.2, b: 0.15, make(g) { const m = part(new THREE.IcosahedronGeometry(0.32, 1), '#E8E2CF', g); m.scale.set(1, 1.15, 1); part(new THREE.ConeGeometry(0.1, 0.22, 6), '#E8E2CF', g, 0, 0.42, 0, { ol: 0 }); part(new THREE.TorusGeometry(0.06, 0.02, 4, 8), '#2F4E8C', g, 0, 0.33, 0, { rx: Math.PI / 2, ol: 0 }); part(B(0.3, 0.12, 0.02), '#2F4E8C', g, 0, 0.05, 0.31, { ol: 0 }); } },
+  flasche: { merge: 1, r: 0.16, m: 0.4, b: 0.3, burst: 11, splat: ['#3F7A3A', '#BFD8E6'], make(g) { part(new THREE.CylinderGeometry(0.09, 0.09, 0.3, 8), '#3F7A3A', g, 0, -0.04, 0); part(new THREE.CylinderGeometry(0.035, 0.08, 0.14, 8), '#3F7A3A', g, 0, 0.17, 0, { ol: 0 }); part(new THREE.CylinderGeometry(0.04, 0.04, 0.04, 6), C.ocker, g, 0, 0.26, 0, { ol: 0 }); } },
+  balken: { merge: 1, r: 0.45, m: 6, b: 0.1, big: 1, make(g) { part(B(2.8, 0.4, 0.4), '#C8302C', g); for (const s of [-1, 1]) part(B(0.1, 0.42, 0.42), C.tinte, g, s * 1.2, 0, 0, { ol: 0 }); } },
+});
+for (const [k, col] of [['glaceV', '#F3E8C8'], ['glaceE', '#E58FA8'], ['glaceS', '#6B4A33']]) KINDS[k] = { merge: 1, r: 0.2, m: 0.3, b: 0.2, burst: 8, splat: [col, '#D9B95A'], make(g) { part(new THREE.ConeGeometry(0.11, 0.3, 8), '#D9B95A', g, 0, -0.08, 0, { rx: Math.PI }); part(new THREE.SphereGeometry(0.13, 10, 8), col, g, 0, 0.1, 0); } };
+export const POOL = { paket: 6, paketZ: 3, sack: 9, flasche: 4, huhn: 7, glaceV: 3, glaceE: 3, glaceS: 3, balken: 3, kiste: 3, stuhl: 3, tisch: 1, vase: 2 };
+
+// Deutsche Mülltonnen: grau (Rest), braun (Bio), gelb (Wertstoff), blau (Papier)
+for (const [k, col] of [['tonneGrau', '#5E6468'], ['tonneBraun', '#6B4A30'], ['tonneGelb', '#E8C53A'], ['tonneBlau', '#2F5FA8']]) KINDS[k] = { merge: 1, r: 0.36, m: 2.5, b: 0.2, make(g) { part(B(0.62, 0.8, 0.66), col, g, 0, -0.02, 0); part(B(0.68, 0.08, 0.72), col, g, 0, 0.42, 0.02); part(B(0.5, 0.05, 0.08), C.tinte, g, 0, 0.4, -0.38, { ol: 0 }); for (const s of [-1, 1]) part(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 10), C.tinte, g, s * 0.26, -0.36, -0.3, { rz: Math.PI / 2, ol: 0 }); } };
+
+// Alle Teile zu einem Netz mit Eckfarben plus einem Umriss-Netz zusammenführen (2 Zeichenaufrufe pro Gegenstand)
+const vcMat = toon('#ffffff', { vertexColors: true });
+function mergeProp(g) {
+  g.updateMatrixWorld(true); const cols = [], outl = []; let olMat = null;
+  g.traverse(o => { if (!o.isMesh) return; let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); if (!geo.attributes.normal) geo.computeVertexNormals();
+    for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal') geo.deleteAttribute(k);
+    if (o.userData.outline) { olMat = o.material; outl.push(geo); } else cols.push(tint(geo, '#' + o.material.color.getHexString())); });
+  const out = new THREE.Group(); const m = new THREE.Mesh(merge(cols), vcMat); m.castShadow = true; m.receiveShadow = true; out.add(m);
+  if (outl.length) { const om = new THREE.Mesh(merge(outl), olMat); om.userData.outline = true; out.add(om); }
+  return out;
+}
 export const bodies = [];
 const byId = new Map();
 let nextId = 1;
 export function bodyById(id) { return byId.get(id); }
 export function spawnProp(scene, kind, x, z, y, id) {
-  const K = KINDS[kind], g = new THREE.Group(); K.make(g); scene.add(g);
+  const K = KINDS[kind]; let g = new THREE.Group(); K.make(g);
+  if (!K.alive) g = mergeProp(g);   // Möbel/Tonnen: Teile zusammenführen (weniger Zeichenaufrufe)
+  scene.add(g);
   const b = { id: id || nextId++, kind, K, r: K.r, m: K.m, p: new THREE.Vector3(x, y ?? terrainY(x, z) + K.r + 0.05, z), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), mesh: g, held: null, sleep: 0, onG: false, home: new THREE.Vector3(x, 0, z), t: Math.random() * 10, fallen: false, ai: { tx: x, tz: z, wait: 0 }, last: 0, alive: true, lastBy: null };
   b.home.y = b.p.y; b.homeQ = b.q.clone();
   if (K.alive) b.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6.28);
@@ -155,6 +189,10 @@ export function populate(scene, SPOTS) {
   at('ball', 14, 112, 2, 4); at('fass', 22, 112, 2, 2); at('kiste', 86, -74, 3, 2); at('zwerg', 96, -84, 2, 2);
   at('huhn', -82, 54, 7, 4); at('huhn', -10, 12, 3, 4); at('huhn', 22, 30, 3, 3);
   at('kuh', -90, 60, 4, 5);
+  // Möbel und Länder-Kram aus village.js (Tische, Stühle, Vasen, Tonnen, Zwerge …)
+  // Vorrat für Jobs: weit draussen unter Wasser, nicht aktiv (immer gleiche Reihenfolge → gleiche IDs bei allen)
+  for (const [k, n] of Object.entries(POOL)) for (let i = 0; i < n; i++) { const b = spawnProp(scene, k, 640, 640, -40); b.pool = k; b.alive = false; b.mesh.visible = false; }
+  for (const f of SPOTS.furniture || []) { const b = spawnProp(scene, f.kind, f.x, f.z, f.y); if (f.ry) { b.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), f.ry); b.homeQ = b.q.clone(); b.mesh.quaternion.copy(b.q); } }
   // Kegel (Dreieck) am Ende der Kegelbahn
   const z = SPOTS.zones.find(q => q.kind === 'kegel');
   if (z) {

@@ -1,7 +1,8 @@
-// Online zu dritt über PeerJS (WebRTC). Der Host rechnet Requisiten, Tiere und Dorfleute;
+// Online bis 8 Spieler über PeerJS (WebRTC). Der Host rechnet Requisiten, Tiere und Dorfleute;
 // jeder Spieler rechnet seine eigene Figur und das Fahrzeug, das er gerade fährt.
 // ?lokaltest: mehrere Tabs im gleichen Browser über BroadcastChannel (zum Testen ohne Internet).
 const PFX = 'feierabend-v1-';
+export const MAXP = 8;
 export const LOCALTEST = /[?&]lokaltest/.test(location.search);
 export const net = { on: false, host: true, code: '', id: 'host', name: '', players: [], T: null, on_msg: null, on_close: null, on_join: null, on_lost: null };
 const mkCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[(Math.random() * 32) | 0]).join('');
@@ -37,8 +38,8 @@ function localT() {
 }
 export const netAvailable = () => LOCALTEST || typeof Peer !== 'undefined';
 
-export function host(name, cb) {
-  net.name = name; net.code = mkCode(); net.host = true; net.id = 'host';
+export function host(name, cb, land = '') {
+  net.name = name; net.land = land; net.code = mkCode(); net.host = true; net.id = 'host';
   net.T = LOCALTEST ? localT() : peerT();
   net.T.hostOpen(net.code, {
     ready() { net.on = true; net.players = [{ id: 'host', name, slot: 0 }]; cb.ok(net.code); },
@@ -46,8 +47,9 @@ export function host(name, cb) {
     join(id) { /* wartet auf hello */ },
     msg(id, m) {
       if (m.t === 'hello') {
-        if (net.players.length >= 3) { net.T.to(id, { t: 'full' }); return; }
-        const used = net.players.map(p => p.slot), slot = [0, 1, 2].find(s => !used.includes(s));
+        if (net.land && m.land && m.land !== net.land) { net.T.to(id, { t: 'land', land: net.land }); return; }   // alle im Raum brauchen dieselbe Welt
+        if (net.players.length >= MAXP) { net.T.to(id, { t: 'full' }); return; }
+        const used = net.players.map(p => p.slot), slot = [...Array(MAXP).keys()].find(s => !used.includes(s));
         net.players.push({ id, name: String(m.name || '?').slice(0, 14), slot });
         bcast({ t: 'roster', players: net.players });
         net.on_join && net.on_join(id);
@@ -58,14 +60,14 @@ export function host(name, cb) {
     close(id) { const p = net.players.find(q => q.id === id); net.players = net.players.filter(q => q.id !== id); bcast({ t: 'roster', players: net.players }); net.on_close && net.on_close(id, p); },
   });
 }
-export function join(code, name, cb) {
+export function join(code, name, cb, land = '') {
   net.name = name; net.code = code.toUpperCase(); net.host = false;
   net.T = LOCALTEST ? localT() : peerT();
   let done = false;
   net.T.join(net.code, {
-    ready(id) { net.id = id; net.on = true; net.T.toHost({ t: 'hello', name }); done = true; cb.ok(); },
+    ready(id) { net.id = id; net.on = true; net.T.toHost({ t: 'hello', name, land }); done = true; cb.ok(); },
     error(e) { if (!done) { reset(); cb.fail(e); } },
-    msg(m) { if (m.t === 'roster') net.players = m.players; if (m.t === 'full') { reset(); cb.fail('full'); return; } net.on_msg && net.on_msg('host', m); },
+    msg(m) { if (m.t === 'roster') net.players = m.players; if (m.t === 'full') { reset(); cb.fail('full'); return; } if (m.t === 'land') { reset(); cb.fail('land:' + m.land); return; } net.on_msg && net.on_msg('host', m); },
     close() { if (net.on) { reset(); net.on_lost && net.on_lost(); } },
   });
   setTimeout(() => { if (!done) { reset(); cb.fail('timeout'); } }, 15000);

@@ -78,3 +78,53 @@ button.big { font-size: 20px; background: var(--red); color: var(--paper); paddi
 @keyframes iskip{to{opacity:.3}}
 @keyframes iglow{50%{filter:drop-shadow(0 0 26px rgba(200,162,81,.45))}to{filter:drop-shadow(0 0 14px rgba(200,162,81,.18))}}
 @media (prefers-reduced-motion:reduce){#intro *{animation-duration:.01s!important;animation-delay:0s!important}}
+
+/* Länder- und Dialektwahl */
+.seg { gap: 8px; margin: 10px 0; }
+.seg .lbl { font-weight: bold; min-width: 64px; }
+.seg button { padding: 6px 12px; font-size: 15px; background: var(--paper); box-shadow: 2px 2px 0 var(--ink); }
+.seg button.on { background: var(--ocker); }
+.seg button .fl { display: inline-block; width: 18px; height: 12px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--ink); }
+
+#marken { position: absolute; top: 62px; left: 16px; background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 4px 12px; box-shadow: 3px 3px 0 var(--ink); font-size: 14px; }
+#marken b { color: var(--red); font-size: 20px; }
+#marken #rang { margin-left: 8px; font-style: italic; opacity: .8; }
+#amtPanel { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(34,48,58,.45); z-index: 12; }
+#amtPanel .form { position: relative; background: #FBF8EE; border: 3px solid var(--ink); border-radius: 6px; padding: 20px 26px; width: min(620px, 92vw); box-shadow: 8px 8px 0 var(--ink); background-image: repeating-linear-gradient(#FBF8EE 0 27px, #E3DED0 27px 28px); }
+#amtPanel .fhead { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 3px double var(--ink); padding-bottom: 6px; margin-bottom: 8px; font-weight: bold; font-size: 20px; }
+#amtPanel .fnr { font-size: 12px; font-weight: normal; font-family: monospace; }
+.job { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; border: 2px solid var(--ink); border-radius: 6px; padding: 8px 12px; margin: 8px 0; background: #fff; }
+.job h3 { margin: 0; font-size: 17px; } .job p { margin: 0; font-size: 13px; grid-column: 1; } .job button { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+.job.locked { opacity: .5; }
+.chk { display: block; font-size: 13px; margin: 8px 0; font-weight: normal; }
+#apStamp { position: absolute; right: 40px; top: 70px; color: #C8302C; border: 5px solid #C8302C; border-radius: 8px; padding: 6px 16px; font: bold 34px monospace; transform: rotate(-14deg); opacity: .85; animation: stampIn .25s cubic-bezier(.3,1.6,.5,1); }
+@keyframes stampIn { from { transform: rotate(-14deg) scale(2.2); opacity: 0; } }
+
+#apJobs { max-height: 52vh; overflow-y: auto; padding-right: 6px; }
+.job button:disabled { background: #D8D2C2; cursor: default; font-size: 12px; }
+
+#jobBox { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: min(460px, 60vw); background: #FBF8EE; border: 3px solid var(--ink); border-radius: 10px; padding: 8px 14px; box-shadow: 4px 4px 0 var(--ink); font-size: 14px; }
+#jobBox .jt { display: flex; justify-content: space-between; font-size: 17px; }
+#jobTime { font-family: monospace; font-weight: bold; } #jobTime.late { color: #C8302C; }
+#jobIntro { font-size: 12px; margin: 2px 0 4px; } #jobStatus { font-weight: bold; }
+#jobSay { margin-top: 6px; padding-top: 6px; border-top: 2px dashed #D8D2C2; font-style: italic; }
+#report { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(34,48,58,.45); z-index: 12; }
+#report .form { position: relative; background: #FBF8EE; border: 3px solid var(--ink); border-radius: 6px; padding: 20px 26px; width: min(520px, 92vw); box-shadow: 8px 8px 0 var(--ink); }
+#report .fhead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border-bottom: 3px double var(--ink); padding-bottom: 6px; margin-bottom: 8px; font-weight: bold; font-size: 20px; }
+#report .fnr { font-size: 11px; font-weight: normal; font-family: monospace; text-align: right; }
+#repRows { width: 100%; border-collapse: collapse; font-size: 15px; } #repRows td { border-bottom: 1px solid #D8D2C2; padding: 4px 2px; } #repRows td:last-child { text-align: right; font-family: monospace; }
+#report .note { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin: 10px 0 0; } #report .note b { font-size: 46px; color: #C8302C; font-family: monospace; }
+#report .promo { color: #2F4E8C; font-weight: bold; font-size: 18px; }
+#report .stamp { position: absolute; right: 30px; bottom: 22px; border: 5px solid #2F4E8C; color: #2F4E8C; border-radius: 50%; padding: 18px 10px; font: bold 16px monospace; transform: rotate(-12deg); opacity: .8; animation: stampIn .3s cubic-bezier(.3,1.6,.5,1); }
+#report .stamp.afl { border-radius: 4px; border-color: #C8302C; color: #C8302C; }
+
+#shopPanel, #homePanel, #formPanel { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(34,48,58,.45); z-index: 12; }
+#shopPanel .form, #homePanel .form, #formPanel .form { position: relative; background: #FBF8EE; border: 3px solid var(--ink); border-radius: 6px; padding: 18px 24px; width: min(600px, 92vw); box-shadow: 8px 8px 0 var(--ink); }
+#shopPanel .fhead, #homePanel .fhead, #formPanel .fhead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border-bottom: 3px double var(--ink); padding-bottom: 6px; margin-bottom: 8px; font-weight: bold; font-size: 19px; }
+#shopTabs button.on { background: var(--ocker); }
+#shopItems { max-height: 55vh; overflow-y: auto; padding-right: 6px; }
+.it { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; border: 2px solid var(--ink); border-radius: 6px; padding: 6px 10px; margin: 6px 0; background: #fff; }
+.it span { font-size: 12px; grid-column: 1; } .it button { grid-row: 1 / span 2; grid-column: 2; padding: 6px 12px; font-size: 14px; } .it.on { background: #FFF3C9; } .it.locked { opacity: .5; }
+.sw { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; } .sw i { width: 30px; height: 30px; border: 3px solid var(--ink); border-radius: 50%; cursor: pointer; display: grid; place-items: center; font: bold 10px sans-serif; color: #fff; text-shadow: 0 0 2px #000; font-style: normal; } .sw i.on { outline: 3px solid var(--ocker); outline-offset: 2px; } .sw.big i { width: 40px; height: 40px; }
+.row.wrap { flex-wrap: wrap; gap: 8px; }
+#fzFields label { display: block; margin: 8px 0; font-weight: bold; font-size: 14px; } #fzFields input:not([type=checkbox]) { display: block; width: 100%; margin-top: 3px; }

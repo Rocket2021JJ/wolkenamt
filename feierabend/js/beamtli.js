@@ -55,6 +55,7 @@ export class Beamtli {
     const badge = new THREE.Mesh(G.badge, toon(PAL.ocker)); badge.position.set(0, 0.11, 0.285); badge.rotation.x = -0.12; cap.add(badge);
     cap.rotation.x = -0.06;
     }
+    this.defaultCap = [...cap.children];
 
     // Arme (Stummel), Gelenk an der Schulter
     this.arms = [-1, 1].map(s => {
@@ -107,10 +108,43 @@ export class Beamtli {
     } else if (kind === 'tuch') {
       const t = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), m); t.position.y = -0.05; t.scale.set(1.08, 0.75, 1.08); c.add(t);
       const k = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.14, 6), m); k.position.set(0, -0.08, -0.3); k.rotation.x = -2.2; c.add(k);
+    } else if (kind === 'krone') {   // Duchy-Games-Krone mit Herz
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.24, 0.14, 14, 1, true), m); ring.material = toon(col, { side: THREE.DoubleSide }); ring.position.y = 0.08; c.add(ring);
+      for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, z = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 4), m); z.position.set(Math.sin(a) * 0.23, 0.22, Math.cos(a) * 0.23); c.add(z); }
+      const h = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), toon('#C8302C')); h.position.set(0, 0.1, 0.25); h.scale.set(1.3, 1, 0.6); c.add(h);
+    } else if (kind === 'zylinder') {
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.03, 16), m); brim.position.y = 0.05; c.add(brim);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.42, 14), m); top.position.y = 0.27; top.castShadow = true; c.add(top);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.06, 14), toon('#C8302C')); band.position.y = 0.1; c.add(band);
+    } else if (kind === 'helm' || kind === 'feuerhelm') {
+      const d = new THREE.Mesh(new THREE.SphereGeometry(0.29, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), m); d.position.y = -0.02; d.castShadow = true; c.add(d);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.03, 16), m); rim.position.y = -0.01; c.add(rim);
+      const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.5), toon(kind === 'feuerhelm' ? '#F2C230' : col)); ridge.position.y = 0.25; c.add(ridge);
+    } else if (kind === 'dienst') {   // Pöstler/Bus-Mütze mit Schirm
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.24, 0.16, 14), m); t.position.y = 0.08; t.castShadow = true; c.add(t);
+      const v = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.025, 12, 1, false, -Math.PI / 2, Math.PI), toon('#22303A')); v.position.set(0, 0.02, 0.18); v.scale.z = 1.3; c.add(v);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.02), toon('#F2C230')); b.position.set(0, 0.1, 0.26); c.add(b);
+    } else if (kind === 'propeller') {
+      const d = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), m); d.position.y = -0.02; c.add(d);
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.12, 6), toon('#22303A')); st.position.y = 0.3; c.add(st);
+      const pr = new THREE.Group(); pr.position.y = 0.36; c.add(pr); this.prop = pr;
+      for (const [k, cc] of [[0, '#C8302C'], [1, '#2F4E8C']]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.01, 0.07), toon(cc)); b.rotation.y = k * Math.PI / 2; pr.add(b); }
+    } else if (kind === 'koch') {
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.3, 12), toon('#F6F3EA')); t.position.y = 0.15; c.add(t);
+      for (let k = 0; k < 5; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), toon('#F6F3EA')); b.position.set(Math.sin(k * 1.26) * 0.13, 0.33, Math.cos(k * 1.26) * 0.13); c.add(b); }
     } else if (kind === 'zipfel') {
       const z = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.42, 10), m); z.position.y = 0.18; z.rotation.z = 0.25; z.castShadow = true; c.add(z);
       const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), toon(PAL.schnee)); b.position.set(-0.1, 0.38, 0); c.add(b);
     }
+  }
+
+  // Kleider-Laden: Körperfarbe und Hut wechseln. hat 'standard' = Amtsmütze.
+  setLook(look) {
+    if (!look) return;
+    if (look.col) { this.bodyMesh.material = toon(look.col); this.color = look.col; }
+    const c = this.cap; for (const o of [...c.children]) c.remove(o); this.prop = null;
+    if (!look.hat || look.hat === 'standard') for (const o of this.defaultCap) c.add(o);
+    else if (look.hat !== 'ohne') this.hat(look.hat, look.hatCol || PAL.chalet);
   }
 
   // Umkippen (z. B. Stolpern über eine Kante oder harte Landung)
@@ -124,6 +158,7 @@ export class Beamtli {
 
   // vel: Geschwindigkeit in Weltkoordinaten, grounded: steht auf dem Boden
   update(dt, vel, grounded) {
+    if (this.prop) this.prop.rotation.y += dt * (6 + Math.hypot(vel.x, vel.z) * 4);
     this.t += dt;
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const ax = (vel.x - this.prevV.x) / Math.max(dt, 1e-3), az = (vel.z - this.prevV.z) / Math.max(dt, 1e-3);

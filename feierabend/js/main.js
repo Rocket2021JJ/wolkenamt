@@ -4,10 +4,11 @@ import * as A from './audio.js';
 import * as LG from './lingo.js';
 import { PAL, PLAYER_COLS, rng } from './palette.js';
 import { toon } from './toon.js';
-import { buildTerrain, buildRoads, buildTrees, buildSky, updateChunks, C, LOCKS } from './world.js';
+import { buildTerrain, buildRoads, buildTrees, buildSky, updateChunks, buildDecor, C, LOCKS } from './world.js';
 import { buildVillage, SPOTS, HOUSES } from './village.js';
 import { RIDES, ANIM } from './regions.js';
 import { CAVE } from './world.js';
+import { initTutorial, startTutorial, stepTutorial, tutorialPending } from './tutorial.js';
 import { initStory, storyStart, applyStory, hostStoryReq, storyState, stepStory, nextLine, talking, storyAllowsRegion, storyAllowsRide, ST } from './story.js';
 import { initJobs, startJob as runJob, stepJob, endJob, jobEvent, hostSpawn, hostFree, J as curJob, prueferState, showPuppet, stepPuppets, teamState, showTeam, teamTick } from './jobs.js';
 import { LAND, setLand, DIA, setDialekt, LANDS, DIALEKTE, npcLines, prueferLine, prueferName, w as W } from './region.js';
@@ -44,6 +45,7 @@ const SKY = buildSky(scene);
 buildVillage(scene);
 buildRamps(scene);
 buildTrees(scene, (x, z, r) => near(x, z).some(o => !o.circle && Math.abs(x - o.x) < o.hx + r + 2 && Math.abs(z - o.z) < o.hz + r + 2) || Math.hypot(x, z) < 40);
+buildDecor(scene, (x, z, r) => near(x, z).some(o => !o.circle && Math.abs(x - o.x) < o.hx + r + 1 && Math.abs(z - o.z) < o.hz + r + 1));
 populate(scene, SPOTS);
 const FALSCH = [[27, 17, 1.0], [-26, -19, 2.3], [17, -28, -0.4], [-29, 15, 1.5], [-6, 29, 0.2]];
 const vstart = [['auto', 6, 30, 0.2], ['auto', -38, -8, 1.6], ['traktor', -84, 30, 2.2], ['bus', 9, 40, 1.57], ['maeher', -12, 30, 0.5], ['kiste', 78, -66, -0.86], ['kiste', 74, -64, -0.9], ['auto', 30, 96, 1.3]];
@@ -104,6 +106,15 @@ if (SPOTS.schief) {
 // Herr Zwölf, der Dieb aus der Story (wartet unsichtbar, bis das Finale beginnt)
 const thief = (() => { const i = npcs.length, c = new Char(scene, '#6E7FA6', { villager: true, hat: 'dienst', hatColor: '#22303A', kind: 'npc', id: 'n' + i, name: 'Herr Zwölf' }); c.place(300, terrainY(300, 300) + 1, 300); c.voice = A.voiceFor('Zwölf'); c.home = [300, 300]; c.thief = true; c.ai.wait = 1e9; npcs.push(c); return c; })();
 let thiefOn = false;
+// Leute in den Gebieten und Weilern (immer gleiche Reihenfolge → gleiche IDs bei allen)
+const LOCALS = [['Kapitän Brändli', 420, -20, 25, 'dienst', ['Ahoi! Die MS Amtsschimmel legt nie pünktlich ab.', 'Auf See gibt es keine Formulare. Herrlich.']], ['Fischer Ueli', 432, 8, 14, 'zipfel', ['Frischer Fisch, kaum gestempelt!', 'Die Möwen klauen mir dauernd die Quittungen.']], ['Hafenmeisterin Gut', 405, -60, 20, 'filz', ['Container bitte nur in Dreierreihen stapeln.', 'Ohne Ladeschein läuft hier gar nichts.']], ['Matrose Pit', 380, -28, 22, 'tuch', ['Ich war schon dreimal auf der Insel!', 'Der Leuchtturm blinkt nach Vorschrift.']],
+  ['Bergführer Toni', -30, -345, 22, 'filz', ['Ganz oben steht ein Gipfelkreuz. Und ein Stempel!', 'Mit dem Schlitten ist man schneller unten.']], ['Senn Köbi', -50, -368, 18, 'zipfel', ['Die Kühe hier oben haben keinen Passierschein.', 'Im Winter schaufeln wir jeden Tag.']], ['Wirtin Rosa', -12, -338, 14, 'tuch', ['Heisse Schoggi gibt es erst nach Feierabend.', 'Die Seilbahn hat heute schon zweimal geklemmt.']],
+  ['Vorarbeiter Kurt', 300, 240, 25, 'helm', ['Hier werden Stempel gemacht, nicht Pausen.', 'Der Kran ist nur für Gemeindeschreiber!']], ['Lagerist Ivo', 268, 284, 16, 'helm', ['Glas ins Altglas, Papier ins Papier. So schwer ist das nicht.', 'Ich habe heute 400 Paletten gezählt.']], ['Ingenieurin Mia', 322, 262, 18, 'helm', ['Der Kamin ist 34 Meter hoch. Genau.', 'Wer hat schon wieder auf die Silos geklettert?']],
+  ['Bauer Fritz', -390, 22, 30, 'filz', ['Die Hühner hauen dauernd ab.', 'Kühe werfen ist nicht normgerecht!']], ['Bäuerin Heidi', -378, 42, 20, 'tuch', ['Melonen gibt es beim Silo.', 'Der Traktor fährt nur vorwärts gut.']], ['Knecht Hans', -425, 62, 30, 'zipfel', ['Heu machen ist auch eine Art Feierabend.', 'Die Vogelscheuche heisst Ernst.']],
+  ['Förster Grün', -282, 318, 34, 'filz', ['In der Höhle soll eine Truhe stehen …', 'Vom Hochsitz aus sieht man alles.']], ['Pilzsammlerin Erna', -322, 298, 30, 'tuch', ['Die roten Pilze nicht essen!', 'Pssst, ich habe eine Gummiente gesehen.']],
+  ['Leuchtturmwärter Jens', 588, 238, 14, 'dienst', ['Oben ist die Aussicht am besten.', 'Das Licht dreht sich nach Fahrplan.']]];
+for (const h of SPOTS.hamlets || []) LOCALS.push([['Frau', 'Herr', 'Grossmutter', 'Onkel'][LOCALS.length % 4] + ' ' + h.name.replace(/(wil|moos|bach|ried|au|hof|egg|ingen|berg|li|en|matt)$/i, '') + 'er', h.x + 4, h.z + 4, 14, HATS[LOCALS.length % 3], ['Willkommen in ' + h.name + '!', 'Hier ist es ruhiger als im Dorf.', 'Bis ins Dorf ist es weit zu Fuss.']]);
+for (const [n, x, z, r, hat, lines] of LOCALS) { const i = npcs.length, c = new Char(scene, NPCCOL[i % NPCCOL.length], { villager: true, hat, hatColor: [PAL.chalet, C.rot, C.blau, PAL.tinte][i % 4], kind: 'npc', id: 'n' + i, name: n }); c.place(x, terrainY(x, z) + 0.5, z); c.voice = A.voiceFor(n); c.home = [x, z]; c.roam = [x, z, r]; c.lines = lines; c.ai.wait = Math.random() * 3; npcs.push(c); }
 const me = new Char(scene, PLAYER_COLS[0], { kind: 'me', id: 'host', name: 'Du' });
 { const [x, z] = SPOTS.spawns[0]; me.place(x, terrainY(x, z) + 0.2, z); me.yaw = Math.PI; }
 const remotes = new Map(); // id -> Char
@@ -173,6 +184,7 @@ function charById(id) { if (id === net.id) return me; if (id && id[0] === 'n' &&
 
 // ---------------- Erlebnisse ----------------
 const ACH = {
+  tutorial: 'Tutorial geschafft',
   held: 'Held der Verwaltung (Stempelraub gelöst)',
   bunker: 'Den geheimen Bunker gefunden', formular: 'Formular Z-∞: Seite 10 geschafft', wohnung: 'Die Amtswohnung eingerichtet',
   job: 'Den ersten Auftrag erledigt', perfekt: 'Ein perfekter Prüfbericht',
@@ -519,6 +531,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const R = rng(3);
 const NPC_LINES = npcLines();
 function stepNpc(c, dt) {
+  if (c.roam && !c.heldBy && !c.busy) { let near = Math.hypot(me.p.x - c.p.x, me.p.z - c.p.z) < 200; if (!near) for (const r of remotes.values()) if (Math.hypot(r.p.x - c.p.x, r.p.z - c.p.z) < 200) { near = true; break; } if (!near) return; }   // weit weg: Pause
   const A2 = c.ai; let wish = { x: 0, z: 0 };
   if (!c.busy) {
     const d = Math.hypot(me.p.x - c.p.x, me.p.z - c.p.z);
@@ -529,10 +542,10 @@ function stepNpc(c, dt) {
       c.step(dt, { x: wx / wl * sp, z: wz / wl * sp }, false, charHooks); c.tyawOverride = Math.atan2(wx, wz); if (Math.random() < dt * 0.5) c.bubble = { txt: ['Ihr kriegt mich nie!', 'Nummer 12 haut ab!', 'Ich habe Feierabend!', 'Formular? Welches Formular?'][(Math.random() * 4) | 0], t: 2 }; return; }
     if (fleeOn && !c.lineal && d < 11) { const dx = c.p.x - me.p.x, dz = c.p.z - me.p.z, l = Math.hypot(dx, dz) || 1; c.step(dt, { x: dx / l * 5.6, z: dz / l * 5.6 }, false, charHooks); c.tyawOverride = Math.atan2(dx, dz); if (Math.random() < dt * 0.4) { c.bubble = { txt: ['Hilfe, die Busse!', 'Ich parkiere nur kurz!', 'Nöd mis Auto!', 'Ich war das nicht!'][(Math.random() * 4) | 0], t: 2 }; } return; }
     if (c.lineal) { const S = SPOTS.schief; if (Math.hypot(S.x - c.p.x, S.z - c.p.z) > 1) wish = { x: (S.x - c.p.x) * 0.8, z: (S.z - c.p.z) * 0.8 }; else if (d > 6) c.tyawOverride = Math.atan2(S.hx - c.p.x, S.hz - c.p.z); if (A2.talk > 0 && A2.talk < 4) A2.talk = Math.min(A2.talk, 3.5); }
-    if (A2.wait > 0) { A2.wait -= dt; if (d < (c.lineal ? 6 : 3.2) && A2.talk <= 0) { A2.talk = c.lineal ? 5 + R() * 3 : 9 + R() * 8; c.tyawOverride = Math.atan2(me.p.x - c.p.x, me.p.z - c.p.z); const line = c.lineal ? prueferLine('schief') : NPC_LINES[(R() * NPC_LINES.length) | 0]; A.speak(LG.syllables(LG.translate(line)), c.voice, { gain: 0.7, mood: line.endsWith('?') ? '?' : '!' }); c.bubble = { txt: line, t: 3.6 }; if (c.lineal) c.b.armS[1].v += 6; } }
+    if (A2.wait > 0) { A2.wait -= dt; if (d < (c.lineal ? 6 : 3.2) && A2.talk <= 0) { A2.talk = c.lineal ? 5 + R() * 3 : 9 + R() * 8; c.tyawOverride = Math.atan2(me.p.x - c.p.x, me.p.z - c.p.z); const line = c.lineal ? prueferLine('schief') : c.lines && R() < 0.7 ? c.lines[(R() * c.lines.length) | 0] : NPC_LINES[(R() * NPC_LINES.length) | 0]; A.speak(LG.syllables(LG.translate(line)), c.voice, { gain: 0.7, mood: line.endsWith('?') ? '?' : '!' }); c.bubble = { txt: line, t: 3.6 }; if (c.lineal) c.b.armS[1].v += 6; } }
     else {
       const dx = A2.tx - c.p.x, dz = A2.tz - c.p.z, dd = Math.hypot(dx, dz);
-      if (dd < 0.6 || A2.stuck > 3) { A2.wait = 2 + R() * 6; A2.stuck = 0; const a = R() * 6.28, r = 3 + R() * 26; A2.tx = Math.cos(a) * r; A2.tz = Math.sin(a) * r; }
+      if (dd < 0.6 || A2.stuck > 3) { A2.wait = 2 + R() * 6; A2.stuck = 0; const a = R() * 6.28; if (c.roam) { const r = 2 + R() * c.roam[2]; A2.tx = c.roam[0] + Math.cos(a) * r; A2.tz = c.roam[1] + Math.sin(a) * r; } else { const r = 3 + R() * 26; A2.tx = Math.cos(a) * r; A2.tz = Math.sin(a) * r; } }
       else { wish = { x: dx / dd * 1.9, z: dz / dd * 1.9 }; c.tyawOverride = Math.atan2(dx, dz); if (Math.hypot(c.v.x, c.v.z) < 0.4) A2.stuck = (A2.stuck || 0) + dt; else A2.stuck = 0; }
     }
     A2.talk -= dt;
@@ -606,7 +619,7 @@ function tick(dt) {
 
   stepRides(dt);
   stepJob(dt);
-  stepLocks(); stepPlacing(); stepPuppets(dt); teamTick(); stepStory(dt);
+  stepLocks(); stepPlacing(); stepPuppets(dt); teamTick(); stepStory(dt); stepTutorial(dt);
   if (net.on && net.host && ST.step >= 0 && (storyT -= dt) < 0) { storyT = 4; bcast({ t: 'story', s: storyState() }); }
   if (net.on && (prT -= dt) < 0) { prT = 0.15; const ps = prueferState(); if (ps || prWas) { const m = { t: 'pr', id: net.id, s: ps, j: teamState(), n: myName() }; if (net.host) bcast(m); else toHost(m); prWas = !!ps; } }
   // eigene Figur
@@ -747,7 +760,8 @@ function render(dt) {
   for (const b of SPOTS.bells) { if (b.t > 0) b.t -= dt; b.bell.rotation.z = Math.sin(T * 5) * Math.max(0, b.t) * 0.15; }
   { const T = performance.now() / 1000; for (const a of ANIM) { if (a.smoke !== undefined) { const k = ((T * 0.15 + a.smoke / 7) % 1); a.obj.position.y = a.base0 ?? (a.base0 = a.obj.position.y); a.obj.position.y = a.base0 + k * 14 - 7; a.obj.scale.setScalar(0.6 + k * 1.4); a.obj.position.x += Math.sin(T + a.smoke) * 0.003; } else if (a.swing) a.obj.rotation.y = Math.sin(T * a.speed) * a.swing; else a.obj.rotation.y += a.speed * dt; }
     for (const d of ducks) if (d.g.visible) d.g.rotation.y += dt * 0.8; }
-  stepDay(); stepMusic(dt); thief.b.root.visible = thiefOn || Math.hypot(thief.p.x - 300, thief.p.z - 300) > 4;
+  stepDay(); stepMusic(dt);
+  for (const c of npcs) { const dx = c.p.x - camera.position.x, dz = c.p.z - camera.position.z; c.b.root.visible = dx * dx + dz * dz < 150 * 150 && (!c.thief || thiefOn || Math.hypot(c.p.x - 300, c.p.z - 300) > 4); } thief.b.root.visible = thiefOn || Math.hypot(thief.p.x - 300, thief.p.z - 300) > 4;
   SKY.sky.position.copy(camera.position); updateChunks(camera.position.x, camera.position.z);
   stepCamera(dt);
   // Netz
@@ -781,9 +795,10 @@ landMenu();
 const LANDKEY = LAND === 'DE' ? 'DE_' + DIA : LAND;
 const myName = () => { const n = (nameIn.value || 'Beamtli').trim().slice(0, 14); try { localStorage.setItem('fa-name', n); } catch (e) {} return n; };
 let greeted = false;
-function start() { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); if (!greeted) { greeted = true; setTimeout(() => toast(W('hallo'), '', 'Willkommen in ' + LANDS[LAND] + (LAND === 'DE' ? ' (' + DIALEKTE[DIA] + ')' : '')), 600); } playing = true; $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); A.ensureAudio(); A.setMusic('fun'); if (!window.__test) cv.requestPointerLock && cv.requestPointerLock(); }
+function start() { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); if (!greeted) { greeted = true; setTimeout(() => toast(W('hallo'), '', 'Willkommen in ' + LANDS[LAND] + (LAND === 'DE' ? ' (' + DIALEKTE[DIA] + ')' : '')), 600); if (tutorialPending()) setTimeout(startTutorial, 1500); } playing = true; $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); A.ensureAudio(); A.setMusic('fun'); if (!window.__test) cv.requestPointerLock && cv.requestPointerLock(); }
 function openMenu() { $('bQuit').classList.toggle('hidden', !jobEvent.active); playing = false; $('menu').classList.remove('hidden'); $('resume').classList.remove('hidden'); $('bLeave').classList.toggle('hidden', !net.on); if (document.pointerLockElement) document.exitPointerLock(); }
 $('bBack').onclick = () => { A.ui && A.ui('click'); start(); };
+$('bTut').onclick = () => { start(); setTimeout(startTutorial, 300); };
 $('bQuit').onclick = () => { endJob(true); $('bQuit').classList.add('hidden'); start(); };
 $('bLeave').onclick = () => { netReset(); for (const [, r] of remotes) r.dispose(); remotes.clear(); for (const b of bodies) b.net = null; for (const v of vehicles) { v.net = null; v.driver = v.driver === net.id ? v.driver : null; } updateRoster(); $('msg').textContent = 'Raum verlassen. Du spielst allein weiter.'; $('bLeave').classList.add('hidden'); };
 $('bSolo').onclick = () => { me.name = myName(); start(); };
@@ -972,6 +987,7 @@ function setThief(on) { thiefOn = on; if (on && net.host) thief.place(305, terra
 initStory({ scene, me, SPOTS, CAVE, A, LG, save, net, toast, marken, ach, persist, sendLook, toHost, broadcast: m => { if (net.on && net.host) bcast(m); },
   thief: setThief, thiefCaught: () => !!thief.heldBy || (me.held && me.held.type === 'c' && me.held.id === thief.id), urStempel: v => { if (SPOTS.urstempel) SPOTS.urstempel.visible = v; } });
 if (save.story && save.story.step >= 0) applyStory(save.story);
+initTutorial({ scene, me, SPOTS, bodies, keys, A, save, persist, toast, ach, hasTicket: () => !!ticket, jobActive: () => jobEvent.active, storyStarted: () => ST.step >= 0 });
 initJobs({ teamSize: () => net.on ? net.players.length : 1, myName, sendTeamDone: d => { const m = { t: 'jobdone', from: net.id, ...d }; if (net.host) bcast(m); else toHost(m); }, scene, me, npcs, bodies, vehicles, SPOTS, HOUSES, net, A, LG, keys, hooks: charHooks, toHost, toast, marken, ach, save, persist, showMarken, burst, reportOpen, aimDir,
   spraying: () => mouseDown && playing, freeze: on => { frozen = on; }, flee: on => { fleeOn = on; } });
 // Testschnittstelle

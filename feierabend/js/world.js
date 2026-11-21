@@ -16,7 +16,7 @@ export const C = {
 // Mitte: die alte Insel mit Dorf. Darum herum Landstücke («Blobs»): Berge im Norden, Bauernland im Westen,
 // Hafenstadt im Osten, Industrie im Südosten, Wald im Südwesten, Leuchtturm-Insel draussen im Osten.
 // Hügel: [x, z, Höhe, Radius]
-const HILLS = [[88, -78, 21, 34], [60, -95, 9, 30], [-86, 18, 11, 30], [-70, 60, 6, 26], [30, 92, 5, 24], [105, 30, 7, 22], [-40, -100, 8, 26], [-110, -40, 6, 22],
+export const HILLS = [[88, -78, 21, 34], [60, -95, 9, 30], [-86, 18, 11, 30], [-70, 60, 6, 26], [30, 92, 5, 24], [105, 30, 7, 22], [-40, -100, 8, 26], [-110, -40, 6, 22],
   [-300, 360, 22, 46], [-380, 260, 10, 40], [-230, 420, 12, 40], [600, 250, 13, 30], [200, -120, 10, 40], [-470, -120, 14, 50], [360, 120, 8, 40]];
 const POND = [-46, -62, 4.2, 13];
 // Landstücke: [x, z, rx, rz]
@@ -262,4 +262,33 @@ export function buildSky(scene) {
   }
   scene.add(clouds);
   return { sky, clouds };
+}
+
+// ---------------- Kleinkram auf allen Wiesen: Büsche, Blumen, Felsen, Grasbüschel (instanziert, Kacheln zu 128 m) ----------------
+export function buildDecor(scene, blocked) {
+  const R = rng(4242), tiles = new Map();
+  const geos = {
+    busch: (() => { const p = []; for (const [x, y, z, r] of [[0, 0.45, 0, 0.6], [0.45, 0.35, 0.1, 0.45], [-0.4, 0.35, -0.15, 0.45], [0.1, 0.4, 0.45, 0.4]]) { const g = new THREE.IcosahedronGeometry(r, 0); g.translate(x, y, z); p.push(tint(g, '#ffffff')); } return merge(p); })(),
+    blumen: (() => { const p = []; const cs = ['#D8405A', '#E0B020', '#F6F3EA', '#B58AE0', '#E07028']; for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.25 + (i % 3) * 0.35, st = new THREE.CylinderGeometry(0.015, 0.015, 0.3, 3); st.translate(Math.cos(a) * r, 0.15, Math.sin(a) * r); p.push(tint(st, '#3F7A3A')); const b = new THREE.IcosahedronGeometry(0.07, 0); b.translate(Math.cos(a) * r, 0.32, Math.sin(a) * r); p.push(tint(b, cs[i % 5])); } return merge(p); })(),
+    fels: (() => { const g = new THREE.DodecahedronGeometry(0.7, 0); g.scale(1.2, 0.7, 1); g.translate(0, 0.2, 0); return tint(g, '#ffffff'); })(),
+    gras: (() => { const p = []; for (let i = 0; i < 5; i++) { const c = new THREE.ConeGeometry(0.06, 0.45, 3); c.rotateZ((i - 2) * 0.25); c.translate((i - 2) * 0.07, 0.2, (i % 2) * 0.06); p.push(tint(c, '#ffffff')); } return merge(p); })(),
+  };
+  const cols = { busch: ['#5C9C3C', '#6FAE45', '#4E8A38'], blumen: ['#ffffff'], fels: ['#9A958C', '#8A8478', '#A8A296'], gras: ['#5E9436', '#8CC255', '#4E8530', '#A3C95A'] };
+  for (let gz = -640; gz < 640; gz += 3.2) for (let gx = -640; gx < 640; gx += 3.2) {
+    const x = gx + R() * 3, z = gz + R() * 3, y = terrainY(x, z); if (y < 1.4 || y > 70) continue;
+    const lk = landK(x, z); if (lk < 0.95) continue;
+    if (roadDist(x, z)[0] < 4.5) continue;
+    let inFlat = false; for (const [fx, fz, , , r1] of FLATS) if (Math.hypot(x - fx, z - fz) < r1 * 0.8) { inFlat = true; break; } if (inFlat || Math.hypot(x, z) < 45) continue;
+    const f = forestK(x, z), n = fbm(x * 0.02 + 17, z * 0.02 - 5, 2), roll = R(); let k = null;
+    if (y > 55) { if (roll < 0.02) k = 'fels'; }
+    else if (f > 0.35) { if (roll < 0.05) k = 'busch'; else if (roll < 0.09) k = 'gras'; }
+    else if (roll < 0.025) k = 'busch'; else if (roll < 0.025 + (n > 0.1 ? 0.14 : 0.03)) k = 'blumen'; else if (roll < 0.5) k = 'gras'; else if (roll < 0.505 + (mountK(x, z) > 0.3 ? 0.03 : 0)) k = 'fels';
+    if (!k || blocked(x, z, 1.5)) continue;
+    const key = Math.floor(x / 128) * 1000 + Math.floor(z / 128); if (!tiles.has(key)) tiles.set(key, {}); const T = tiles.get(key); (T[k] = T[k] || []).push({ x, y: y - 0.05, z, r: R() * 6.28, s: (k === 'fels' ? 0.6 + R() * 1.4 : k === 'gras' ? 1.1 + R() * 0.9 : 0.7 + R() * 0.6), sy: 0.8 + R() * 0.4, l: (R() - 0.5) * 0.08, snow: k === 'fels' && y > 56 });
+    if (k === 'busch' && R() < 0.5) addBox({ circle: true, x, z, r: 0.5, y0: y - 1, y1: y + 0.7 });
+    if (k === 'fels') addBox({ circle: true, x, z, r: 0.6, y0: y - 1, y1: y + 0.6, trip: true });
+  }
+  const mat = treeMat(); let n = 0;
+  for (const [, T] of tiles) for (const k of Object.keys(T)) { const list = T[k]; n += list.length; const im = treeMesh(geos[k], mat, list, cols[k]); im.castShadow = k !== 'gras' && k !== 'blumen'; scene.add(im); CHUNKS.push({ mesh: im, x: list[0].x, z: list[0].z, far: k === 'gras' ? 120 : k === 'blumen' ? 180 : 280 }); }
+  console.log('Kleinkram:', n);
 }

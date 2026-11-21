@@ -1,7 +1,7 @@
 // Neue Gebiete der grossen Karte. Jedes Gebiet ist eine eigene Gruppe (wird einzeln zusammengeführt und nach Sichtweite ein-/ausgeblendet).
 // Bewegte Teile (Seilbahn-Kabine, Fähre, Kran-Arm, Leuchtturm-Licht) bleiben einzeln und werden in main.js bewegt.
 import * as THREE from 'three';
-import { C, SEILBAHN, FERRY, HARBOR, PEAKS, CAVE, BUNKER, LOCKS, ROADS } from './world.js';
+import { C, SEILBAHN, FERRY, HARBOR, PEAKS, CAVE, BUNKER, LOCKS, ROADS, FLATS, HILLS, landK, forestK, roadDist } from './world.js';
 import { terrainY, addBox, SEA } from './solid.js';
 import { toon } from './toon.js';
 import { rng } from './palette.js';
@@ -311,6 +311,60 @@ export function buildRegions(H, SPOTS) {
     plaque(k, 0, 1.6, 0.1, `${name.toUpperCase()} · AB ${['', 'SACHBEARBEITER', 'ABTEILUNGSLEITER', 'GEMEINDESCHREIBER'][rang]}`, { w: 4, h: 0.4, bg: '#F6F3EA', fg: '#C8302C' });
     (SPOTS.gates = SPOTS.gates || []).push({ name, x, z, rang, bar: k });
   }
+  // ================= Leben zwischen den Gebieten =================
+  const flatFar = (x, z, pad) => FLATS.every(([fx, fz, , , r1]) => Math.hypot(x - fx, z - fz) > r1 + pad);
+  const flatEnough = (x, z, r) => { const y = terrainY(x, z); return [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => Math.abs(terrainY(x + a, z + b) - y) < 1.6); };
+  // Wegweiser: Pfosten mit Brettern, die in Richtung der Ziele zeigen
+  const wegweiser = (x, z, targets) => { const g = region(x, z, 400), y = terrainY(x, z); mesh(B(0.14, 3.2, 0.14), C.holz, g, x, y + 1.6, z); addBox({ circle: true, x, z, r: 0.12, y0: y - 1, y1: y + 3 });
+    targets.forEach(([name, tx, tz], i) => { const a = Math.atan2(tx - x, tz - z), d = Math.hypot(tx - x, tz - z), b = new THREE.Group(); b.position.set(x, y + 2.7 - i * 0.42, z); b.rotation.y = a - Math.PI / 2; g.add(b);
+      mesh(B(1.9, 0.34, 0.05), '#F2C230', b, 0.95, 0, 0); mesh(new THREE.ConeGeometry(0.2, 0.3, 3), '#F2C230', b, 2.05, 0, 0, { rz: -Math.PI / 2 }); plaque(b, 0.95, 0, 0.03, `${name} ${d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m'}`, { w: 1.8, h: 0.3, bg: '#F2C230', fg: '#22303A' }); plaque(b, 0.95, 0, -0.03, `${name}`, { w: 1.8, h: 0.3, bg: '#F2C230', fg: '#22303A', ry: Math.PI }); }); };
+  const T = { Dorf: [0, 0], Hafen: [400, -30], Industrie: [300, 260], Wald: [-300, 330], Bauernland: [-390, 20], Seilbahn: [-30, -172], Bergdorf: [-30, -350], Fähre: [470, 18] };
+  const pick2 = (...k) => k.map(n => [n, ...T[n]]);
+  wegweiser(-14, -40, pick2('Seilbahn', 'Bergdorf', 'Dorf')); wegweiser(-44, 9, pick2('Bauernland', 'Wald', 'Dorf')); wegweiser(96, 14, pick2('Hafen', 'Industrie', 'Dorf'));
+  wegweiser(-22, -165, pick2('Bergdorf', 'Dorf')); wegweiser(330, -36, pick2('Hafen', 'Fähre', 'Dorf')); wegweiser(212, 178, pick2('Industrie', 'Dorf')); wegweiser(-160, 40, pick2('Bauernland', 'Wald', 'Dorf')); wegweiser(-184, 124, pick2('Wald', 'Dorf'));
+  // Strommasten entlang der Strassen nach Osten und Südosten
+  for (const ri of [7, 8, 3]) { const P = ROADS[ri].pts, poles = []; let acc = 0;
+    for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L; for (let d = (40 - acc) % 40; d < L; d += 40) { const x = ax + (bx - ax) * d / L + nx * 7, z = az + (bz - az) * d / L + nz * 7; if (terrainY(x, z) > 1 && Math.hypot(x, z) > 50) poles.push([x, z, Math.atan2(nx, nz)]); } acc = (acc + L) % 40; }
+    const g = region(...ROADS[ri].pts[Math.floor(ROADS[ri].pts.length / 2)], 700); let prev = null;
+    for (const [x, z, a] of poles) { const y = terrainY(x, z); mesh(new THREE.CylinderGeometry(0.12, 0.16, 7.5, 6), '#7A5A3C', g, x, y + 3.75, z); mesh(B(2.2, 0.14, 0.14), '#7A5A3C', g, x, y + 7.1, z, { ry: a }); addBox({ circle: true, x, z, r: 0.18, y0: y - 1, y1: y + 7 });
+      const tops = [-0.9, 0, 0.9].map(o => [x + Math.cos(a) * o, y + 7.3, z - Math.sin(a) * o]);
+      if (prev) for (let k = 0; k < 3; k++) { const [x1, y1, z1] = prev[k], [x2, y2, z2] = tops[k], L = Math.hypot(x2 - x1, y2 - y1, z2 - z1); if (L > 60) continue; const m = mesh(new THREE.CylinderGeometry(0.025, 0.025, L, 3), C.tinte, g, (x1 + x2) / 2, (y1 + y2) / 2 - 0.4, (z1 + z2) / 2, { shadow: false }); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(x2 - x1, y2 - y1, z2 - z1).normalize()); }
+      prev = tops; } }
+  // Weiler: kleine Höfe entlang der Strassen
+  { const RH = rng(777), NAMES = ['Hinterwil', 'Obermoos', 'Chäsbach', 'Stempelried', 'Unterbüro', 'Akten-Au', 'Formularhof', 'Gebührenegg', 'Paragrafingen', 'Amtsberg', 'Wartezimmerli', 'Kopierwil', 'Ablagen', 'Siegelmatt', 'Querulantenhof', 'Feierabendingen'];
+    const hs = SPOTS.hamlets = [];
+    for (let ri = 1; ri < ROADS.length && hs.length < 16; ri++) { const P = ROADS[ri].pts;
+      for (let i = 0; i < P.length - 1 && hs.length < 16; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], L = Math.hypot(bx - ax, bz - az);
+        for (let d = 25; d < L; d += 55) { const side = RH() < 0.5 ? -1 : 1, off = 17 + RH() * 6, nx = -(bz - az) / L * side, nz = (bx - ax) / L * side, rx = ax + (bx - ax) * d / L, rz = az + (bz - az) * d / L, x = rx + nx * off, z = rz + nz * off, y = terrainY(x, z);
+          if (y < 1.6 || y > 48 || landK(x, z) < 0.97 || forestK(x, z) > 0.45 || Math.hypot(x, z) < 75 || !flatFar(x, z, 22) || !flatEnough(x, z, 6) || roadDist(x, z)[0] < 11) continue;
+          if (hs.some(h => Math.hypot(h.x - x, h.z - z) < 90)) continue;
+          const rot = Math.atan2(rx - x, rz - z), g = region(x, z, 520), name = NAMES[hs.length % NAMES.length]; hs.push({ x, z, name });
+          chalet(g, x, z, rot, { shutter: [C.rot, C.gruen, C.blau, '#E8B83A'][hs.length % 4], wood: RH() < 0.7 });
+          const sx = Math.cos(rot), sz = -Math.sin(rot);
+          if (RH() < 0.6) H.barn(g, x + sx * 13, z + sz * 13, rot);
+          // Weide mit Tieren
+          const px = x - sx * 13, pz = z - sz * 13; if (flatEnough(px, pz, 5)) { fence(g, [[px - 5, pz - 5], [px - 5, pz + 5], [px + 5, pz + 5], [px + 5, pz - 5], [px - 5, pz - 5]]); const k = RH() < 0.5 ? 'schaf' : RH() < 0.5 ? 'kuh' : 'huhn'; prop(k, px, pz, k === 'huhn' ? 4 : 2, 3); }
+          // Garten, Bank, Briefkasten, Ortsschild
+          const gx = x + Math.sin(rot) * 7 + sx * 4, gz = z + Math.cos(rot) * 7 + sz * 4, gy = terrainY(gx, gz); for (let r2 = 0; r2 < 3; r2++) { mesh(B(3, 0.12, 0.5), '#6B4A30', g, gx, gy + 0.06, gz + r2 * 0.9 - 0.9, { ry: rot, shadow: false }); for (let k = 0; k < 5; k++) mesh(new THREE.IcosahedronGeometry(0.16, 0), r2 === 1 ? '#E07028' : '#5C9C3C', g, gx + Math.cos(rot) * (k - 2) * 0.6, gy + 0.2, gz + r2 * 0.9 - 0.9 - Math.sin(rot) * (k - 2) * 0.6, { shadow: false }); }
+          bench(g, x + Math.sin(rot) * 6 - sx * 4, z + Math.cos(rot) * 6 - sz * 4, rot + Math.PI);
+          sign(g, rx + nx * 5, rz + nz * 5, Math.atan2(bx - ax, bz - az) + Math.PI / 2, name.toUpperCase());
+          if (RH() < 0.5) duck(x + sx * 3, null, z + sz * 3 + 2);
+        } } } }
+  // Aussichtspunkte auf den Hügeln: Bank, Fernrohr, Steinmann
+  for (const [hx, hz, hh] of HILLS) { if (hh < 8 || !flatFar(hx, hz, 5)) continue; let best = [hx, hz, -99]; for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const x = hx + i * 2, z = hz + j * 2, y = terrainY(x, z); if (y > best[2]) best = [x, z, y]; }
+    const [x, z, y] = best, g = region(x, z, 600), a = Math.atan2(-x, -z);
+    bench(g, x + Math.sin(a) * 1.5, z + Math.cos(a) * 1.5, a);
+    mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 5), C.tinte, g, x - 1.2, y + 0.65, z); mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.6, 8), '#2F4E8C', g, x - 1.2, y + 1.4, z, { rx: Math.PI / 2 - 0.2, ry: a }); addBox({ circle: true, x: x - 1.2, z, r: 0.15, y0: y - 1, y1: y + 1.6 });
+    for (let k = 0; k < 4; k++) mesh(new THREE.DodecahedronGeometry(0.45 - k * 0.08, 0), C.fels, g, x + 1.4, y + 0.3 + k * 0.6, z - 0.6); addBox({ circle: true, x: x + 1.4, z: z - 0.6, r: 0.45, y0: y - 1, y1: y + 2.3 });
+    plaque(g, x, y + 0.6, z - 2.05, 'AUSSICHTSPUNKT · ' + Math.round(y) + ' M Ü. M.', { w: 1.9, h: 0.26 }); mesh(B(2, 0.7, 0.2), C.fels, g, x, y + 0.35, z - 2.2); addBox({ x, z: z - 2.2, rot: 0, hx: 1, hz: 0.1, y0: y - 1, y1: y + 0.7, trip: true });
+    if (hh >= 10) stamp(x + 0.3, y + 1.3, z + 0.3); }
+  // Picknickplätze mit Feuerstelle und Abfalleimer
+  for (const [x, z] of [[130, 60], [-120, -60], [160, -80], [-230, 70], [60, 140], [-90, -150], [240, 60], [-300, 160]]) { const y = terrainY(x, z); if (y < 1.5) continue; const g = region(x, z, 450);
+    mesh(B(2, 0.1, 0.9), C.holzHell, g, x, y + 0.78, z); for (const s2 of [-1, 1]) { mesh(B(2, 0.08, 0.35), C.holzHell, g, x, y + 0.45, z + s2 * 0.8); mesh(B(0.1, 0.75, 1.9), C.holz, g, x + s2 * 0.8, y + 0.38, z, { shadow: false }); }
+    addBox({ x, z, rot: 0, hx: 1, hz: 1, y0: y - 1, y1: y + 0.8 }); for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28; mesh(new THREE.DodecahedronGeometry(0.22, 0), C.fels, g, x + 3 + Math.cos(a) * 0.7, y + 0.12, z + Math.sin(a) * 0.7); }
+    mesh(new THREE.CylinderGeometry(0.25, 0.22, 0.8, 10), '#3F7A3A', g, x - 2.2, y + 0.4, z + 1); addBox({ circle: true, x: x - 2.2, z: z + 1, r: 0.25, y0: y - 1, y1: y + 0.8, trip: true }); prop('ball', x + 2, z - 2, 1, 1); }
+  // Schafherden an den Berghängen
+  for (const [x, z] of [[-140, -250], [80, -230], [-260, -300], [180, -300], [20, -200]]) if (terrainY(x, z) > 2) prop('schaf', x, z, 5, 10);
   return regions;
 }
 function CH_KEHRICHT() { return 'KEHRICHT'; }

@@ -25,6 +25,8 @@ export const KINDS = {
   kuh: { r: 0.85, m: 25, b: 0.05, alive: 'kuh', heavy: 1, make(g) { part(B(0.9, 0.85, 1.7), C.weiss, g, 0, 0.1, 0); for (const [x, z] of [[0.25, 0.3], [-0.3, -0.4], [0.3, -0.5]]) part(B(0.05, 0.4, 0.45), C.tinte, g, x > 0 ? 0.46 : -0.46, 0.15, z, { ol: 0 }); part(B(0.55, 0.55, 0.6), C.weiss, g, 0, 0.35, 1.05); part(B(0.5, 0.25, 0.2), C.rosa, g, 0, 0.18, 1.38); for (const s of [-1, 1]) { part(B(0.12, 0.65, 0.12), C.weiss, g, s * 0.3, -0.55, 0.6); part(B(0.12, 0.65, 0.12), C.weiss, g, s * 0.3, -0.55, -0.6); part(new THREE.ConeGeometry(0.05, 0.2, 4), C.schnee, g, s * 0.2, 0.7, 1.1, { rz: -s * 0.6, ol: 0 }); } part(new THREE.SphereGeometry(0.1, 6, 4), C.ocker, g, 0, 0.0, 1.3); } },
 };
 
+// Schafe (verhalten sich wie Kühe, nur kleiner und wolliger)
+KINDS.schaf = { r: 0.55, m: 9, b: 0.08, alive: 'kuh', make(g) { const w = part(new THREE.IcosahedronGeometry(0.5, 1), '#F3F1EA', g, 0, 0.05, 0); w.scale.set(0.9, 0.8, 1.2); part(B(0.3, 0.32, 0.35), '#3A3634', g, 0, 0.2, 0.62); for (const s of [-1, 1]) part(B(0.14, 0.06, 0.08), '#3A3634', g, s * 0.2, 0.3, 0.6, { ol: 0 }); for (const [x, z] of [[-0.22, -0.3], [0.22, -0.3], [-0.22, 0.3], [0.22, 0.3]]) part(B(0.09, 0.35, 0.09), '#3A3634', g, x, -0.35, z, { ol: 0 }); } };
 // Möbel aus den begehbaren Häusern
 Object.assign(KINDS, {
   stuhl: { r: 0.3, merge: 1, m: 0.8, b: 0.3, make(g) { part(B(0.46, 0.07, 0.46), C.holzHell, g, 0, -0.02, 0); part(B(0.46, 0.5, 0.06), C.holzHell, g, 0, 0.25, -0.2); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) part(B(0.06, 0.3, 0.06), C.holz, g, x * 0.19, -0.2, z * 0.19, { ol: 0 }); } },

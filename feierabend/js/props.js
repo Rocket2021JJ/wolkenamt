@@ -40,7 +40,7 @@ Object.assign(KINDS, {
   balken: { merge: 1, r: 0.45, m: 6, b: 0.1, big: 1, make(g) { part(B(2.8, 0.4, 0.4), '#C8302C', g); for (const s of [-1, 1]) part(B(0.1, 0.42, 0.42), C.tinte, g, s * 1.2, 0, 0, { ol: 0 }); } },
 });
 for (const [k, col] of [['glaceV', '#F3E8C8'], ['glaceE', '#E58FA8'], ['glaceS', '#6B4A33']]) KINDS[k] = { merge: 1, r: 0.2, m: 0.3, b: 0.2, burst: 8, splat: [col, '#D9B95A'], make(g) { part(new THREE.ConeGeometry(0.11, 0.3, 8), '#D9B95A', g, 0, -0.08, 0, { rx: Math.PI }); part(new THREE.SphereGeometry(0.13, 10, 8), col, g, 0, 0.1, 0); } };
-export const POOL = { paket: 6, paketZ: 3, sack: 9, flasche: 4, huhn: 7, glaceV: 3, glaceE: 3, glaceS: 3, balken: 3, kiste: 3, stuhl: 3, tisch: 1, vase: 2 };
+export const POOL = { paket: 12, paketZ: 5, sack: 16, flasche: 7, huhn: 12, glaceV: 3, glaceE: 3, glaceS: 3, balken: 3, kiste: 3, stuhl: 3, tisch: 1, vase: 2 };
 
 // Deutsche Mülltonnen: grau (Rest), braun (Bio), gelb (Wertstoff), blau (Papier)
 for (const [k, col] of [['tonneGrau', '#5E6468'], ['tonneBraun', '#6B4A30'], ['tonneGelb', '#E8C53A'], ['tonneBlau', '#2F5FA8']]) KINDS[k] = { merge: 1, r: 0.36, m: 2.5, b: 0.2, make(g) { part(B(0.62, 0.8, 0.66), col, g, 0, -0.02, 0); part(B(0.68, 0.08, 0.72), col, g, 0, 0.42, 0.02); part(B(0.5, 0.05, 0.08), C.tinte, g, 0, 0.4, -0.38, { ol: 0 }); for (const s of [-1, 1]) part(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 10), C.tinte, g, s * 0.26, -0.36, -0.3, { rz: Math.PI / 2, ol: 0 }); } };

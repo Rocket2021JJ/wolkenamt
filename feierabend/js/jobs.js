@@ -15,14 +15,15 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
 export function initJobs(ctx) { X = ctx; }
+const team = () => Math.max(1, Math.min(4, X.teamSize ? X.teamSize() : 1));   // Spieler im Raum → mehr Arbeit
 
 // ---------------- Vorrat ----------------
-export function hostSpawn(kind, x, y, z) {
+export function hostSpawn(kind, x, y, z, owner) {
   const b = X.bodies.find(q => q.pool === kind && !q.alive); if (!b) return null;
-  b.alive = true; b.held = null; b.p.set(x, y, z); b.v.set(0, 0, 0); b.w.set(0, 0, 0); b.sleep = 0; b.fallen = false; b.mesh.visible = true; b.lastBy = null; return b;
+  b.alive = true; b.held = null; b.p.set(x, y, z); b.v.set(0, 0, 0); b.w.set(0, 0, 0); b.sleep = 0; b.fallen = false; b.mesh.visible = true; b.lastBy = null; b.owner = owner; return b;
 }
 export function hostFree(b) { b.alive = false; b.held = null; b.p.set(640, -40, 640); b.v.set(0, 0, 0); }
-function spawn(kind, x, z, y) { y = y ?? terrainY(x, z) + 0.6; if (X.net.host) hostSpawn(kind, x, y, z); else X.toHost({ t: 'jspawn', k: kind, p: [x, y, z] }); }
+function spawn(kind, x, z, y) { y = y ?? terrainY(x, z) + 0.6; if (X.net.host || !X.net.on) hostSpawn(kind, x, y, z, X.net.id || 'solo'); else X.toHost({ t: 'jspawn', k: kind, p: [x, y, z] }); }
 function free(b) { if (X.net.host) hostFree(b); else { b.alive = false; X.toHost({ t: 'jfree', id: b.id }); } }
 const active = (...kinds) => X.bodies.filter(b => b.pool && b.alive && kinds.includes(b.pool));
 const resting = b => !b.held && b.v.length() < 1.2;
@@ -65,16 +66,16 @@ const VILLAGE_DOORS = () => X.SPOTS.doors.filter(d => Math.hypot(d.x, d.z) < 58)
 const DEFS = {
   post: {
     time: 150, intro: 'Pakete bei der Post holen und an die markierten Häuser bringen.',
-    start() { const P = X.HOUSES[5].door; J.base = P; for (let i = 0; i < 6; i++) spawn(i < 4 ? 'paket' : 'paketZ', P[0] + rnd(-1.5, 1.5), P[1] + rnd(-1.5, 1.5));
-      J.targets = VILLAGE_DOORS().filter(d => Math.hypot(d.x - P[0], d.z - P[1]) > 8).sort(() => Math.random() - 0.5).slice(0, 6).map(d => ({ ...d, m: marker(d.x, terrainY(d.x, d.z), d.z) })); J.ok = 0; J.okZ = 0; J.broken = 0; },
+    start() { const P = X.HOUSES[5].door; J.base = P; J.N = Math.min(14, 6 + (team() - 1) * 3); for (let i = 0; i < J.N; i++) spawn(i % 3 === 2 ? 'paketZ' : 'paket', P[0] + rnd(-2, 2), P[1] + rnd(-2, 2));
+      J.targets = VILLAGE_DOORS().filter(d => Math.hypot(d.x - P[0], d.z - P[1]) > 8).sort(() => Math.random() - 0.5).slice(0, J.N).map(d => ({ ...d, m: marker(d.x, terrainY(d.x, d.z), d.z) })); J.N = J.targets.length; J.ok = 0; J.okZ = 0; J.broken = 0; },
     step() { for (const t of J.targets) { if (t.done) continue; for (const b of active('paket', 'paketZ')) if (resting(b) && Math.hypot(b.p.x - t.x, b.p.z - t.z) < 2.2) { t.done = true; dropMarker(t.m); J.ok++; if (b.pool === 'paketZ') J.okZ++; free(b); say('gut', true); X.A.fun('collect'); break; } }
-      J.status = `Zugestellt ${J.ok} / 6 · Bruch ${J.broken}`; if (J.ok + J.broken >= 6 || J.targets.every(t => t.done)) return true; },
+      J.status = `Zugestellt ${J.ok} / ${J.N} · Bruch ${J.broken}`; if (J.ok + J.broken >= J.N || J.targets.every(t => t.done)) return true; },
     burst(b) { if (b.pool === 'paketZ') { J.broken++; say('kaputt', true); } },
-    score() { return { s: clamp01(J.ok / 6 - J.broken * 0.12 + J.bonus * 0.15), rows: [['Zugestellt', `${J.ok} / 6`], ['davon zerbrechlich heil', J.okZ], ['Bruch', J.broken]] }; },
+    score() { return { s: clamp01(J.ok / J.N - J.broken * 0.12 + J.bonus * 0.15), rows: [['Zugestellt', `${J.ok} / ${J.N}`], ['davon zerbrechlich heil', J.okZ], ['Bruch', J.broken]] }; },
   },
   kehricht: {
     time: 170, intro: `${W('sack')}e in den Wagen schleudern, Flaschen ins ${W('glas')}.`,
-    start() { const D = VILLAGE_DOORS().sort(() => Math.random() - 0.5); for (let i = 0; i < 9; i++) { const d = D[i % D.length]; spawn(i < 6 ? 'sack' : 'flasche', d.x + rnd(-1, 1), d.z + rnd(-1, 1)); }
+    start() { const D = VILLAGE_DOORS().sort(() => Math.random() - 0.5); J.N = Math.min(20, 9 + (team() - 1) * 4); for (let i = 0; i < J.N; i++) { const d = D[i % D.length]; spawn(i % 3 === 2 ? 'flasche' : 'sack', d.x + rnd(-1, 1), d.z + rnd(-1, 1)); }
       J.wm = marker(X.SPOTS.kwagen.x, X.SPOTS.kwagen.y0, X.SPOTS.kwagen.z); J.ok = 0; J.bad = 0; J.broken = 0; },
     step() {
       const K = X.SPOTS.kwagen, G = X.SPOTS.altglas;
@@ -84,18 +85,18 @@ const DEFS = {
         const inW = Math.abs(lx) < K.hx && Math.abs(lz) < K.hz && b.p.y > K.y0 && b.p.y < K.y1 + 1, inG = Math.hypot(b.p.x - G.x, b.p.z - G.z) < G.r && b.p.y < G.y + 2.6;
         if (inW || inG) { const right = (inW && b.pool === 'sack') || (inG && b.pool === 'flasche'); if (right) { J.ok++; say('gut'); X.A.fun('thud', 0, 2); } else { J.bad++; say('falsch', true); } free(b); }
       }
-      J.status = `Entsorgt ${J.ok} / 9 · falsch ${J.bad}`; if (!active('sack', 'flasche').length && J.t > 2) return true;
+      J.status = `Entsorgt ${J.ok} / ${J.N} · falsch ${J.bad}`; if (!active('sack', 'flasche').length && J.t > 2) return true;
     },
     burst(b) { if (b.pool === 'flasche') { J.broken++; say('kaputt', true); } },
-    score() { return { s: clamp01(J.ok / 9 - J.bad * 0.1 - J.broken * 0.08 + J.bonus * 0.15), rows: [['Richtig entsorgt', `${J.ok} / 9`], ['Falsch getrennt', J.bad], ['Scherben', J.broken]] }; },
+    score() { return { s: clamp01(J.ok / J.N - J.bad * 0.1 - J.broken * 0.08 + J.bonus * 0.15), rows: [['Richtig entsorgt', `${J.ok} / ${J.N}`], ['Falsch getrennt', J.bad], ['Scherben', J.broken]] }; },
   },
   huhn: {
     time: 160, intro: `Entlaufene ${W('huhn')}er einfangen und ins Gehege beim Bauernhof bringen.`,
-    start() { const G = X.SPOTS.gehege; for (let i = 0; i < 6; i++) { const a = rnd(0, 6.28), r = rnd(16, 45); spawn('huhn', G.x + Math.cos(a) * r, G.z + Math.sin(a) * r); } J.gm = marker(G.x, terrainY(G.x, G.z), G.z); J.ok = 0; J.thrown = 0; },
+    start() { const G = X.SPOTS.gehege; J.N = Math.min(12, 6 + (team() - 1) * 2); for (let i = 0; i < J.N; i++) { const a = rnd(0, 6.28), r = rnd(16, 45); spawn('huhn', G.x + Math.cos(a) * r, G.z + Math.sin(a) * r); } J.gm = marker(G.x, terrainY(G.x, G.z), G.z); J.ok = 0; J.thrown = 0; },
     step() { const G = X.SPOTS.gehege; for (const b of active('huhn')) if (!b.held && Math.hypot(b.p.x - G.x, b.p.z - G.z) < G.r) { if (!b.inT) b.inT = J.t; if (J.t - b.inT > 1) { J.ok++; b.inT = 0; free(b); say('gut'); X.A.fun('hen'); } } else b.inT = 0;
-      J.status = `Im Gehege ${J.ok} / 6`; if (J.ok >= 6) return true; },
+      J.status = `Im Gehege ${J.ok} / ${J.N}`; if (J.ok >= J.N) return true; },
     thrown(b) { if (b.pool === 'huhn') { J.thrown++; say('wurf'); } },
-    score() { return { s: clamp01(J.ok / 6 - J.thrown * 0.03 + J.bonus * 0.2), rows: [['Hühner eingefangen', `${J.ok} / 6`], ['Hühner geworfen', J.thrown]] }; },
+    score() { return { s: clamp01(J.ok / J.N - J.thrown * 0.03 + J.bonus * 0.2), rows: [['Hühner eingefangen', `${J.ok} / ${J.N}`], ['Hühner geworfen', J.thrown]] }; },
   },
   busse: {
     time: 130, intro: 'Den Falschparkern eine Busse ans Auto kleben (E). Die Dorfleute rennen weg!',
@@ -216,7 +217,8 @@ export function endJob(cancel) {
   if (!J) return; const j = J;
   j.D.end && j.D.end(); j.result = cancel ? null : j.D.score();
   for (const m of j.markers) m.removeFromParent();
-  for (const b of X.bodies) if (b.pool && b.alive && !X.SPOTS.keepPool) { if (b.held === X.net.id || !b.held) { if (X.me.held && X.me.held.id === b.id) X.me.held = null; free(b); } }
+  if (X.me.held && X.me.held.pool) X.me.held = null;
+  if (X.net.on && !X.net.host) X.toHost({ t: 'jfreeall' }); else for (const b of X.bodies) if (b.pool && b.alive && b.owner === (X.net.id || 'solo')) hostFree(b);
   if (j.pr) { j.pr.b.dispose(); const i = chars.indexOf(j.pr); if (i >= 0) chars.splice(i, 1); }
   $('jobBox').classList.add('hidden');
   J = null;
@@ -237,12 +239,26 @@ function report(j) {
   X.reportOpen(true); X.A.fun('achieve'); setTimeout(() => { if (j.pr) {} }, 0);
   if (sv.rang > old) X.toast('Beförderung!', 'gold', W('rang')[sv.rang]);
   X.ach('job'); if (s >= 0.95) X.ach('perfekt');
+  if (X.net.on) X.sendTeamDone({ k: j.def.k, t: j.def.t(), s, note: note(s), lohn, by: X.myName() });
   X.showMarken();
   // Schlusssatz des Prüfers
   const line = prueferLine('ende'); X.A.speak(X.LG.syllables(X.LG.translate(line)), X.A.voiceFor(prueferName(j.def.p)), { gain: 0.8 }); $('repSay').textContent = '«' + line + '»';
 }
 // Prüfer für die anderen Spieler: Zustand zum Verschicken / Puppen anzeigen
 export function prueferState() { if (!J || !J.pr) return null; const c = J.pr; return [J.def.p, +c.p.x.toFixed(2), +c.p.y.toFixed(2), +c.p.z.toFixed(2), +(c.b.root.rotation.y || 0).toFixed(2)]; }
+// Team: Titel, Stand und Markierungen für die anderen
+export function teamState() { if (!J) return null; return { k: J.def.k, t: J.def.t(), st: J.status, left: Math.max(0, Math.round(J.D.time - J.t)), m: J.markers.filter(m => m.userData.arrow && m.visible !== false && m.parent).slice(0, 14).map(m => [+m.position.x.toFixed(1), +m.position.y.toFixed(1), +m.position.z.toFixed(1)]) }; }
+const ghosts = new Map();
+export function showTeam(id, name, st) {
+  let G = ghosts.get(id);
+  if (!st) { if (G) { for (const m of G.ms) m.removeFromParent(); ghosts.delete(id); } if (!ghosts.size && !J) $('teamBox').classList.add('hidden'); return; }
+  if (!G) { G = { ms: [] }; ghosts.set(id, G); }
+  while (G.ms.length < st.m.length) { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 24, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#7FD6E6', transparent: true, opacity: 0.2, depthWrite: false })); b.position.y = 12; g.add(b); X.scene.add(g); G.ms.push(g); }
+  G.ms.forEach((m, i) => { m.visible = i < st.m.length; if (i < st.m.length) m.position.set(...st.m[i]); });
+  G.t = performance.now();
+  if (!J) { $('teamBox').classList.remove('hidden'); $('teamBox').innerHTML = `<b>Team-Auftrag von ${name}:</b> ${st.t} · ${Math.floor(st.left / 60)}:${String(st.left % 60).padStart(2, '0')}<br>${st.st}`; }
+}
+export function teamTick() { const now = performance.now(); for (const [id, G] of ghosts) if (now - G.t > 3000) showTeam(id, null, null); }
 const puppets = new Map();
 export function showPuppet(id, s) {
   let P = puppets.get(id);

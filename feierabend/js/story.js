@@ -41,7 +41,7 @@ export function initStory(ctx) {
   $('storyNext').onclick = nextLine;
 }
 export function storyHas() { return ST.step >= 0 && !ST.done; }
-export function storyStart() { if (ST.step >= 0) { X.toast('Der Stempelraub läuft schon', '', steps[ST.step] ? steps[ST.step].goal : ''); return; } request({ step: 0 }); }
+export function storyStart() { if (ST.step >= 0) { X.toast('Der Stempelraub läuft schon', '', steps[ST.step] ? steps[ST.step].goal : ''); return; } request({ step: 0, by: X.net.on ? X.me.name : '' }); }
 // Zustand setzen (lokal oder vom Host)
 export function applyStory(s) {
   const old = ST.step; ST.step = s.step; ST.clues = s.clues || []; ST.done = !!s.done;
@@ -49,14 +49,19 @@ export function applyStory(s) {
     const prev = steps[old]; if (prev && prev.end && old >= 0) talk(prev.end);
     const cur = steps[ST.step];
     if (cur && cur.start) talk(cur.start);
-    if (cur) X.toast('Kapitel ' + (ST.step + 1) + ': ' + cur.title, 'gold', cur.goal);
+    if (cur) X.toast('Kapitel ' + (ST.step + 1) + ': ' + cur.title, 'gold', ST.step === 0 && s.by ? s.by + ' hat den Stempelraub für alle gestartet. ' + cur.goal : cur.goal);
     if (cur && cur.catch) X.thief(true); else X.thief(false);
     if (ST.done && !X.save.storyDone) { X.save.storyDone = true; X.save.rang = Math.min(4, Math.max((X.save.rang || 0) + 1, 2)); X.marken(100); X.ach('held'); X.persist(); X.urStempel(true); X.sendLook && X.sendLook(); }
   }
   if (ST.done) X.urStempel(true); else if (ST.step >= 0) X.urStempel(false);
-  X.save.story = { step: ST.step, clues: ST.clues, done: ST.done }; X.persist();
+  // Online spielt das Team eine eigene Runde ab Kapitel 1: der eigene Spielstand bleibt unangetastet
+  if (!X.net.on) { X.save.story = { step: ST.step, clues: ST.clues, done: ST.done }; X.persist(); }
   rebuildMarkers(); hud();
 }
+// Beim Betreten eines Online-Raums: Team-Story frisch, noch nicht gestartet
+export function teamStoryReset() { ST.step = -1; ST.clues = []; ST.done = false; X.thief(false); X.urStempel(false); rebuildMarkers(); hud(); }
+// Nach dem Verlassen: eigener Stand zurück
+export function soloStoryRestore() { teamStoryReset(); const s = X.save.story; if (s && s.step >= 0) applyStory(s); }
 function request(s) { if (!X.net.on || X.net.host) { applyStory(s); X.broadcast({ t: 'story', s }); } else X.toHost({ t: 'storyReq', s }); }
 export function hostStoryReq(s) { // Gast meldet Fortschritt; Host prüft grob und übernimmt
   if (s.step === ST.step + 1 || (s.step === ST.step && s.clues) || (s.step === 0 && ST.step < 0)) { applyStory(s); X.broadcast({ t: 'story', s }); }

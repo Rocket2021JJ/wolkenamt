@@ -9,7 +9,7 @@ import { buildVillage, SPOTS, HOUSES } from './village.js';
 import { RIDES, ANIM } from './regions.js';
 import { CAVE } from './world.js';
 import { initTutorial, startTutorial, stepTutorial, tutorialPending } from './tutorial.js';
-import { initStory, storyStart, applyStory, hostStoryReq, storyState, stepStory, nextLine, talking, storyAllowsRegion, storyAllowsRide, ST } from './story.js';
+import { initStory, teamStoryReset, soloStoryRestore, storyStart, applyStory, hostStoryReq, storyState, stepStory, nextLine, talking, storyAllowsRegion, storyAllowsRide, ST } from './story.js';
 import { initJobs, startJob as runJob, stepJob, endJob, jobEvent, hostSpawn, hostFree, J as curJob, prueferState, showPuppet, stepPuppets, teamState, showTeam, teamTick } from './jobs.js';
 import { LAND, setLand, DIA, setDialekt, LANDS, DIALEKTE, npcLines, prueferLine, prueferName, w as W } from './region.js';
 import { terrainY, groundAt, near, SEA, solids } from './solid.js';
@@ -315,7 +315,7 @@ function openAmt() {
   amtOpen = true; playing = false; if (document.pointerLockElement) document.exitPointerLock();
   $('apAmt').textContent = W('amt'); $('apStamp').classList.add('hidden'); $('apRead').checked = false;
   $('apInfo').textContent = `Rang: ${W('rang')[Math.min(4, save.rang || 0)]} · ${save.marken || 0} ${W('geld')} · Prüfung durch ${prueferName('ruk')} (RUK) oder ${prueferName('afl')} (AFL)`;
-  $('apJobs').innerHTML = (save.storyDone ? '' : `<div class="job story"><h3>Sonderauftrag: Der grosse Stempelraub</h3><button data-story="1">${ST.step >= 0 ? 'Weiter' : 'Annehmen'}</button><p>Geheim! Für das ganze Team. 8 Kapitel quer durch die Gemeinde.</p></div>`) + JOBS.map(j => `<div class="job${(save.rang || 0) < j.rang ? ' locked' : ''}"><h3>${j.t()}</h3>${(save.rang || 0) < j.rang ? `<button disabled>ab ${W('rang')[j.rang]}</button>` : `<button data-job="${j.k}">Stempeln</button>`}<p>${j.d}<br><b>Lohn:</b> bis ${j.lohn} ${W('geld')} · <b>Prüfer:</b> ${prueferName(j.p)}</p></div>`).join('');
+  $('apJobs').innerHTML = (save.storyDone && !net.on ? '' : `<div class="job story"><h3>Sonderauftrag: Der grosse Stempelraub</h3><button data-story="1">${ST.step >= 0 ? 'Weiter' : net.on ? 'Gemeinsam starten' : 'Annehmen'}</button><p>${net.on ? 'Online spielt ihr eine eigene Team-Runde ab Kapitel 1. Euer eigener Spielstand bleibt erhalten.' : 'Geheim! 8 Kapitel quer durch die Gemeinde.'}</p></div>`) + JOBS.map(j => `<div class="job${(save.rang || 0) < j.rang ? ' locked' : ''}"><h3>${j.t()}</h3>${(save.rang || 0) < j.rang ? `<button disabled>ab ${W('rang')[j.rang]}</button>` : `<button data-job="${j.k}">Stempeln</button>`}<p>${j.d}<br><b>Lohn:</b> bis ${j.lohn} ${W('geld')} · <b>Prüfer:</b> ${prueferName(j.p)}</p></div>`).join('');
   { const sb = $('apJobs').querySelector('[data-story]'); if (sb) sb.onclick = () => { closeAmt(); storyStart(); }; }
   for (const b of $('apJobs').querySelectorAll('button[data-job]')) b.onclick = () => {
     if (!$('apRead').checked) { toast('Formular unvollständig', '', 'Bitte bestätigen Sie, dass Sie das Formular gelesen haben.'); A.fun('thud', 0, 1); return; }
@@ -510,7 +510,7 @@ function clientWorld(m) {
 }
 net.on_close = (id) => { const r = remotes.get(id); if (r) { r.dispose(); remotes.delete(id); } hostExit(id); for (const b of bodies) if (b.held === id) b.held = null; for (const c of npcs) if (c.heldBy === id) c.heldBy = null; if (me.heldBy === id) me.heldBy = null; updateRoster(); toast('Jemand hat den Raum verlassen'); };
 net.on_join = () => { updateRoster(); toast('Ein Beamtli ist dazugekommen!'); };
-net.on_lost = () => { toast('Verbindung zum Raum verloren'); for (const [, r] of remotes) r.dispose(); remotes.clear(); for (const b of bodies) b.net = null; for (const v of vehicles) v.net = null; updateRoster(); };
+net.on_lost = () => { soloStoryRestore(); toast('Verbindung zum Raum verloren'); for (const [, r] of remotes) r.dispose(); remotes.clear(); for (const b of bodies) b.net = null; for (const v of vehicles) v.net = null; updateRoster(); };
 // Verbindungsanzeige: kommen noch Daten an?
 const lastMsg = {}; let statusT = 0;
 function netStatus() {
@@ -800,21 +800,21 @@ function openMenu() { $('bQuit').classList.toggle('hidden', !jobEvent.active); p
 $('bBack').onclick = () => { A.ui && A.ui('click'); start(); };
 $('bTut').onclick = () => { start(); setTimeout(startTutorial, 300); };
 $('bQuit').onclick = () => { endJob(true); $('bQuit').classList.add('hidden'); start(); };
-$('bLeave').onclick = () => { netReset(); for (const [, r] of remotes) r.dispose(); remotes.clear(); for (const b of bodies) b.net = null; for (const v of vehicles) { v.net = null; v.driver = v.driver === net.id ? v.driver : null; } updateRoster(); $('msg').textContent = 'Raum verlassen. Du spielst allein weiter.'; $('bLeave').classList.add('hidden'); };
+$('bLeave').onclick = () => { netReset(); soloStoryRestore(); for (const [, r] of remotes) r.dispose(); remotes.clear(); for (const b of bodies) b.net = null; for (const v of vehicles) { v.net = null; v.driver = v.driver === net.id ? v.driver : null; } updateRoster(); $('msg').textContent = 'Raum verlassen. Du spielst allein weiter.'; $('bLeave').classList.add('hidden'); };
 $('bSolo').onclick = () => { me.name = myName(); start(); };
 $('bHost').onclick = () => {
   if (!netAvailable()) { $('msg').textContent = 'Online geht gerade nicht (PeerJS fehlt).'; return; }
   $('msg').textContent = 'Raum wird eröffnet…';
-  netHost(myName(), { ok(code) { $('msg').innerHTML = `Raum <b>${code}</b> ist offen. Gib den Code deinen Freunden.`; updateRoster(); start(); toast(`Raum ${code} offen`, 'gold', 'Freunde geben den Code im Menü ein'); }, fail(e) { $('msg').textContent = 'Raum konnte nicht eröffnet werden (' + e + ').'; } }, LANDKEY);
+  netHost(myName(), { ok(code) { teamStoryReset(); $('msg').innerHTML = `Raum <b>${code}</b> ist offen. Gib den Code deinen Freunden.`; updateRoster(); start(); toast(`Raum ${code} offen`, 'gold', 'Freunde geben den Code im Menü ein'); }, fail(e) { $('msg').textContent = 'Raum konnte nicht eröffnet werden (' + e + ').'; } }, LANDKEY);
 };
 $('bJoin').onclick = () => {
   const code = $('code').value.trim().toUpperCase(); if (code.length !== 4) { $('msg').textContent = 'Der Code hat 4 Zeichen.'; return; }
   if (!netAvailable()) { $('msg').textContent = 'Online geht gerade nicht (PeerJS fehlt).'; return; }
   $('msg').textContent = 'Verbinde…';
   netJoin(code, myName(), {
-    ok() { $('msg').textContent = 'Verbunden!'; for (const v of vehicles) { v.driver = null; } const s = SPOTS.spawns[1 + (Math.random() * (SPOTS.spawns.length - 1) | 0)]; me.place(s[0], terrainY(s[0], s[1]) + 0.3, s[1]); start(); setTimeout(updateRoster, 400); },
+    ok() { teamStoryReset(); $('msg').textContent = 'Verbunden!'; for (const v of vehicles) { v.driver = null; } const s = SPOTS.spawns[1 + (Math.random() * (SPOTS.spawns.length - 1) | 0)]; me.place(s[0], terrainY(s[0], s[1]) + 0.3, s[1]); start(); setTimeout(updateRoster, 400); },
     fail(e) { if (String(e).startsWith('land:')) { const [l, d] = e.slice(5).split('_'); setLand(l); if (d) setDialekt(d); $('msg').textContent = `Der Raum spielt in ${LANDS[l]}. Die Welt wird angepasst …`; setTimeout(() => relaunch(code), 900); return; }
-      $('msg').textContent = e === 'full' ? 'Der Raum ist voll (8 Spieler).' : e === 'peer-unavailable' || e === 'timeout' ? 'Raum nicht gefunden. Stimmt der Code?' : 'Verbindung fehlgeschlagen (' + e + ').'; },
+      $('msg').textContent = e === 'full' ? 'Der Raum ist voll (8 Spieler).' : e === 'peer-unavailable' ? 'Raum nicht gefunden. Stimmt der Code, und ist das Spiel des Raum-Eröffners noch offen?' : e === 'blocked' ? 'Raum gefunden, aber dein Netz blockiert die Verbindung (oft Schul-/Firmen-WLAN). Versuch ein anderes Netz, z. B. den Handy-Hotspot, oder lass einen anderen den Raum eröffnen.' : e === 'timeout' ? 'Keine Antwort vom Vermittlungsserver. Prüf deine Internetverbindung und versuch es nochmals.' : 'Verbindung fehlgeschlagen (' + e + ').'; },
   }, LANDKEY);
 };
 { const jc = new URLSearchParams(location.search).get('join'); if (jc) { $('code').value = jc; $('msg').textContent = 'Klick auf «Beitreten», um wieder in den Raum zu kommen.'; } }

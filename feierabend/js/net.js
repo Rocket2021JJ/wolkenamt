@@ -1,6 +1,7 @@
 // Online bis 8 Spieler über PeerJS (WebRTC). Der Host rechnet Requisiten, Tiere und Dorfleute;
 // jeder Spieler rechnet seine eigene Figur und das Fahrzeug, das er gerade fährt.
 // ?lokaltest: mehrere Tabs im gleichen Browser über BroadcastChannel (zum Testen ohne Internet).
+import { PEER_OPTS } from './config.js';
 const PFX = 'feierabend-v1-';
 export const MAXP = 8;
 export const LOCALTEST = /[?&]lokaltest/.test(location.search);
@@ -11,14 +12,16 @@ function peerT() {
   let peer = null, hc = null; const conns = {};
   return {
     hostOpen(code, cb) {
-      peer = new Peer(PFX + code);
+      peer = new Peer(PFX + code, PEER_OPTS);
       peer.on('open', () => cb.ready()); peer.on('error', e => cb.error(e.type || 'error'));
       peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
       peer.on('connection', c => { c.on('open', () => { conns[c.peer] = c; cb.join(c.peer); }); c.on('data', d => cb.msg(c.peer, d)); c.on('close', () => { delete conns[c.peer]; cb.close(c.peer); }); });
     },
     join(code, cb) {
-      peer = new Peer();
-      peer.on('open', () => { hc = peer.connect(PFX + code, { reliable: true }); hc.on('open', () => cb.ready(peer.id)); hc.on('data', d => cb.msg(d)); hc.on('close', () => cb.close()); });
+      peer = new Peer(PEER_OPTS);
+      // Raum beim Vermittler gefunden, aber die direkte Verbindung kommt nicht zustande → Netz blockiert
+      peer.on('open', () => { cb.found && cb.found(); hc = peer.connect(PFX + code, { reliable: true }); hc.on('open', () => cb.ready(peer.id)); hc.on('data', d => cb.msg(d)); hc.on('close', () => cb.close()); hc.on('error', () => cb.error('blocked'));
+        try { const pc = hc.peerConnection; if (pc) pc.addEventListener('iceconnectionstatechange', () => { if (pc.iceConnectionState === 'failed') cb.error('blocked'); }); } catch (e) {} });
       peer.on('error', e => cb.error(e.type || 'error'));
     },
     to(id, m) { const c = conns[id]; if (c && c.open) c.send(m); },
@@ -63,14 +66,15 @@ export function host(name, cb, land = '') {
 export function join(code, name, cb, land = '') {
   net.name = name; net.code = code.toUpperCase(); net.host = false;
   net.T = LOCALTEST ? localT() : peerT();
-  let done = false;
+  let done = false, found = false;
   net.T.join(net.code, {
+    found() { found = true; },
     ready(id) { net.id = id; net.on = true; net.T.toHost({ t: 'hello', name, land }); done = true; cb.ok(); },
-    error(e) { if (!done) { reset(); cb.fail(e); } },
+    error(e) { if (!done) { done = true; reset(); cb.fail(e); } },
     msg(m) { if (m.t === 'roster') net.players = m.players; if (m.t === 'full') { reset(); cb.fail('full'); return; } if (m.t === 'land') { reset(); cb.fail('land:' + m.land); return; } net.on_msg && net.on_msg('host', m); },
     close() { if (net.on) { reset(); net.on_lost && net.on_lost(); } },
   });
-  setTimeout(() => { if (!done) { reset(); cb.fail('timeout'); } }, 15000);
+  setTimeout(() => { if (!done) { done = true; reset(); cb.fail(found ? 'blocked' : 'timeout'); } }, 15000);
 }
 // an alle Clients (vom Host)
 export function bcast(m, except) { if (!net.T || !net.host) return; for (const p of net.players) if (p.id !== 'host' && p.id !== except) net.T.to(p.id, m); }

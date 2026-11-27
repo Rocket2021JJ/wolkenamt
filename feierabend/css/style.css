@@ -139,3 +139,20 @@ button.big { font-size: 20px; background: var(--red); color: var(--paper); paddi
 #tutBox { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: min(320px, 40vw); background: #EEF8EA; border: 3px solid var(--ink); border-radius: 12px; padding: 10px 14px; box-shadow: 4px 4px 0 var(--ink); font-size: 14px; z-index: 6; }
 #tutBox b { color: #3F7A3A; font-size: 15px; } #tutBox p { margin: 6px 0; line-height: 1.35; }
 #tutBox .row { display: flex; gap: 8px; align-items: center; justify-content: flex-end; } #tutBox button { padding: 4px 10px; font-size: 13px; } #tutDist { margin-right: auto; font-weight: bold; color: #3F7A3A; }
+
+/* Minispiele */
+#mgHud { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 6px 16px; box-shadow: 3px 3px 0 var(--ink); text-align: center; min-width: 320px; }
+#mgTitle { font-weight: bold; font-size: 18px; color: var(--red); }
+#mgInfo { font-size: 14px; margin-top: 2px; }
+#mgBoard { font-size: 13px; margin-top: 4px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+#mgBoard span { background: rgba(34,48,58,.08); padding: 1px 7px; border-radius: 8px; }
+#mgBoard span.out { text-decoration: line-through; opacity: .5; }
+#mgPanel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; background: var(--paper); border: 4px solid var(--ink); border-radius: 16px; padding: 18px 24px; width: min(760px, 94vw); max-height: 88vh; overflow: auto; box-shadow: 6px 6px 0 var(--ink); }
+#mgPanel h2 { margin: 0 0 4px; color: var(--red); }
+.mgCard { display: inline-block; vertical-align: top; width: calc(50% - 12px); margin: 6px; padding: 10px 12px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; box-sizing: border-box; }
+.mgCard h3 { margin: 0 0 4px; } .mgCard p { font-size: 13px; margin: 0 0 8px; min-height: 52px; }
+.mgCard.off { opacity: .55; }
+#mgBig { position: fixed; left: 50%; top: 34%; transform: translate(-50%, -50%); z-index: 7; background: var(--paper); border: 4px solid var(--ink); border-radius: 18px; padding: 16px 30px; text-align: center; box-shadow: 6px 6px 0 var(--ink); max-width: 80vw; pointer-events: none; animation: pop .35s ease-out; }
+#mgBig h1 { font-size: 34px; margin: 0 0 6px; text-shadow: none; color: var(--ink); }
+#mgBig.red h1 { color: var(--red); } #mgBig.blue h1 { color: #2F4E8C; } #mgBig.gold { background: var(--ocker); }
+body.mgOn #tutBox { display: none !important; }

@@ -18,6 +18,7 @@ import { Char, chars, RAD } from './chars.js';
 import { Vehicle, vehicles, buildRamps, VKINDS } from './vehicles.js';
 import { net, host as netHost, join as netJoin, bcast, toHost, toPeer, reset as netReset, slotOf, netAvailable, LOCALTEST } from './net.js';
 import { clamp, smooth } from './geo.js';
+import * as mg from './minigames.js';
 
 const $ = id => document.getElementById(id);
 const cv = $('cv');
@@ -130,6 +131,9 @@ addEventListener('keydown', e => {
   if (shopOpen) { if (e.code === 'KeyE' || e.code === 'Escape') closeShop(); return; }
   if (formOpen) { if (e.code === 'Escape') closeForm(); return; }
   if (placing && playing) { if (e.code === 'KeyR') { placing.ry += Math.PI / 4; return; } if (e.code === 'Escape') { cancelPlacing(); return; } }
+  if (mg.panelIsOpen()) { if (e.code === 'KeyG' || e.code === 'Escape') mg.closePanel(); return; }
+  if (e.code === 'KeyG' && playing) { mg.togglePanel(); return; }
+  if (e.code === 'KeyF' && playing && mg.action()) return;
   if (e.code === 'KeyF' && playing && inHome() && !placing) { openHomePanel(); return; }
   if (!playing) return;
   if (e.code === 'Tab') { e.preventDefault(); toggleBook(); }
@@ -152,7 +156,7 @@ cv.addEventListener('mousedown', e => {
 });
 addEventListener('mouseup', e => { if (e.button === 0 && mouseDown) { mouseDown = false; if (me.held) throwHeld(); } });
 cv.addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === cv; if (!locked && playing && !LOCALTEST && !window.__test) openMenu(); });
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === cv; if (!locked && playing && !LOCALTEST && !window.__test && !mg.panelIsOpen() && !amtOpen && !shopOpen && !formOpen && !reportOn) openMenu(); });
 addEventListener('mousemove', e => { if (!locked) return; camYaw -= e.movementX * 0.0032; camPitch = clamp(camPitch + e.movementY * 0.0026, -0.5, 1.3); lastMouse = performance.now(); });
 addEventListener('wheel', e => { camDist = clamp(camDist + Math.sign(e.deltaY) * 0.8, 3, 16); }, { passive: true });
 
@@ -315,7 +319,7 @@ function openAmt() {
   amtOpen = true; playing = false; if (document.pointerLockElement) document.exitPointerLock();
   $('apAmt').textContent = W('amt'); $('apStamp').classList.add('hidden'); $('apRead').checked = false;
   $('apInfo').textContent = `Rang: ${W('rang')[Math.min(4, save.rang || 0)]} · ${save.marken || 0} ${W('geld')} · Prüfung durch ${prueferName('ruk')} (RUK) oder ${prueferName('afl')} (AFL)`;
-  $('apJobs').innerHTML = (save.storyDone && !net.on ? '' : `<div class="job story"><h3>Sonderauftrag: Der grosse Stempelraub</h3><button data-story="1">${ST.step >= 0 ? 'Weiter' : net.on ? 'Gemeinsam starten' : 'Annehmen'}</button><p>${net.on ? 'Online spielt ihr eine eigene Team-Runde ab Kapitel 1. Euer eigener Spielstand bleibt erhalten.' : 'Geheim! 8 Kapitel quer durch die Gemeinde.'}</p></div>`) + JOBS.map(j => `<div class="job${(save.rang || 0) < j.rang ? ' locked' : ''}"><h3>${j.t()}</h3>${(save.rang || 0) < j.rang ? `<button disabled>ab ${W('rang')[j.rang]}</button>` : `<button data-job="${j.k}">Stempeln</button>`}<p>${j.d}<br><b>Lohn:</b> bis ${j.lohn} ${W('geld')} · <b>Prüfer:</b> ${prueferName(j.p)}</p></div>`).join('');
+  $('apJobs').innerHTML = (save.storyDone || net.on ? (net.on ? '<div class="job story"><h3>🎲 Spielesaal</h3><p>Online gibt es statt der Story Minispiele: Stempeldieb, Skirennen, Hindernislauf, Kegeln. Taste G.</p></div>' : '') : `<div class="job story"><h3>Sonderauftrag: Der grosse Stempelraub</h3><button data-story="1">${ST.step >= 0 ? 'Weiter' : net.on ? 'Gemeinsam starten' : 'Annehmen'}</button><p>${net.on ? 'Online spielt ihr eine eigene Team-Runde ab Kapitel 1. Euer eigener Spielstand bleibt erhalten.' : 'Geheim! 8 Kapitel quer durch die Gemeinde.'}</p></div>`) + JOBS.map(j => `<div class="job${(save.rang || 0) < j.rang ? ' locked' : ''}"><h3>${j.t()}</h3>${(save.rang || 0) < j.rang ? `<button disabled>ab ${W('rang')[j.rang]}</button>` : `<button data-job="${j.k}">Stempeln</button>`}<p>${j.d}<br><b>Lohn:</b> bis ${j.lohn} ${W('geld')} · <b>Prüfer:</b> ${prueferName(j.p)}</p></div>`).join('');
   { const sb = $('apJobs').querySelector('[data-story]'); if (sb) sb.onclick = () => { closeAmt(); storyStart(); }; }
   for (const b of $('apJobs').querySelectorAll('button[data-job]')) b.onclick = () => {
     if (!$('apRead').checked) { toast('Formular unvollständig', '', 'Bitte bestätigen Sie, dass Sie das Formular gelesen haben.'); A.fun('thud', 0, 1); return; }
@@ -340,7 +344,7 @@ function useAction() {
   if (me.ride) { leaveRide(); return; }
   { const rd = nearRide(); if (rd && !me.busy) { boardRide(rd); return; } }
   if (me.busy) return;
-  const v = nearestVehicle(); if (v) { if (me.held) dropHeld(); if (net.host) { hostEnter(net.id, v.id); if (!me.inVeh) toast('Fahrzeug ist voll'); } else { toHost({ t: 'enter', id: v.id }); setTimeout(() => { if (!me.inVeh) toast('Einsteigen klappt nicht', '', 'Keine Antwort vom Raum-Eröffner oder Fahrzeug voll'); }, 1500); } return; }
+  const v = mg.active() ? null : nearestVehicle(); if (v) { if (me.held) dropHeld(); if (net.host) { hostEnter(net.id, v.id); if (!me.inVeh) toast('Fahrzeug ist voll'); } else { toHost({ t: 'enter', id: v.id }); setTimeout(() => { if (!me.inVeh) toast('Einsteigen klappt nicht', '', 'Keine Antwort vom Raum-Eröffner oder Fahrzeug voll'); }, 1500); } return; }
   const c = nearSpot(SPOTS.cannons, 2.4); if (c && !inCannon) { if (me.held) dropHeld(); inCannon = { c, t: 1.1 }; me.b.root.visible = false; A.fun('pop'); toast('3… 2… 1…'); return; }
   if (atSpot(SPOTS.ticket, 1.5)) { pullTicket(); return; }
   if (atSpot(SPOTS.schalter, 1.6)) { atCounter(); return; }
@@ -356,7 +360,7 @@ function hintText() {
   if (me.inVeh) return me.inVeh.driver === net.id ? 'W/S Gas · A/D lenken · Leertaste Handbremse · H hupen · E aussteigen' : 'Mitfahrer · E aussteigen · B rufen';
   if (me.held) return 'Klick halten und loslassen: werfen · Rechtsklick: ablegen';
   if (inCannon) return '';
-  const v = nearestVehicle(); if (v) return `E: ${v.driver ? 'Mitfahren' : 'Einsteigen'} (${v.K.name})`;
+  const v = mg.active() ? null : nearestVehicle(); if (v) return `E: ${v.driver ? 'Mitfahren' : 'Einsteigen'} (${v.K.name})`;
   if (nearSpot(SPOTS.cannons, 2.4)) return 'E: In die Kanone klettern';
   if (atSpot(SPOTS.ticket, 1.5)) return ticket ? `Ihre Nummer: ${ticket.nr} · Aktuell: ${ticket.cur}` : 'E: Nummer ziehen';
   if (atSpot(SPOTS.schalter, 1.6)) return 'E: Am Schalter vorsprechen';
@@ -462,6 +466,7 @@ function clientSend(dt) {
 }
 net.on_msg = (from, m) => {
   lastMsg[from] = performance.now();
+  if (m.t && m.t.startsWith('mg') && mg.onMsg(from, m)) return;
   if (net.host) {
     const r = remotes.get(from);
     if (m.t === 's') { if (!r) applyRemote(from, m.s); const rr = remotes.get(from); rr.raw = m.s; applyRemote(from, m.s); if (m.v) adoptVeh(m.v, from); }
@@ -614,11 +619,12 @@ function tick(dt) {
   const spd = (sprint ? 7.8 : 4.6) * (me.held && me.heldBig ? 0.75 : 1);
   const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = -fz, rz = fx;
   let wx = (fx * iz + rx * ix), wz = (fz * iz + rz * ix); const wl = Math.hypot(wx, wz); if (wl > 0) { wx /= wl; wz /= wl; }
-  wish.x = playing && !frozen ? wx * spd : 0; wish.z = playing && !frozen ? wz * spd : 0;
+  const stop = frozen || mg.panelIsOpen(); wish.x = playing && !stop ? wx * spd : 0; wish.z = playing && !stop ? wz * spd : 0;
   const jump = playing && !frozen && keys.Space;
 
   stepRides(dt);
   stepJob(dt);
+  mg.tick(dt);
   stepLocks(); stepPlacing(); stepPuppets(dt); teamTick(); stepStory(dt); stepTutorial(dt);
   if (net.on && net.host && ST.step >= 0 && (storyT -= dt) < 0) { storyT = 4; bcast({ t: 'story', s: storyState() }); }
   if (net.on && (prT -= dt) < 0) { prT = 0.15; const ps = prueferState(); if (ps || prWas) { const m = { t: 'pr', id: net.id, s: ps, j: teamState(), n: myName() }; if (net.host) bcast(m); else toHost(m); prWas = !!ps; } }
@@ -645,7 +651,8 @@ function tick(dt) {
       A.fun('boom', 0); A.fun('whee', 0); shake = 0.8; burst(c.mouth.x, c.mouth.y, c.mouth.z, '#E9E6DA', 16, 3, 4); sendFx('boom', c.mouth); ach('kanone'); inCannon = null;
     }
   } else {
-    me.step(dt, wish, jump, charHooks);
+    const mgFrozen = mg.steer(dt, wish, ix, iz);
+    me.step(dt, wish, jump && !mgFrozen, charHooks);
     // über Kleinzeug stolpern
     if (me.grounded && me.down <= 0 && Math.hypot(me.v.x, me.v.z) > 5.5 && me.tripCd <= 0) for (const b of bodies) { if (!b.alive || b.held || b.r > 0.36) continue; if (Math.abs(b.p.x - me.p.x) < 0.55 && Math.abs(b.p.z - me.p.z) < 0.55 && b.p.y < me.p.y + 0.6) { me.tripCd = 2; if (Math.random() < 0.4) { me.stumble(charHooks); } break; } }
     // Dach / Turm
@@ -735,7 +742,7 @@ function render(dt) {
   for (const r of remotes.values()) {
     if (r.tgt) { if (r.flagHeld) { /* Position kommt vom Träger */ r.p.lerp(r.tgt, Math.min(1, dt * 14)); } else r.p.lerp(r.tgt, Math.min(1, dt * 12)); }
     if (r.inVeh) r.inVeh.seatPos(r.inVeh.driver === r.id ? 0 : Math.max(1, r.inVeh.pass.indexOf(r.id) + 1), r.p);
-    r.b.root.visible = !r.hidden;
+    r.b.root.visible = !r.hidden && !mg.hidden(r.id);
     r.yaw = r.tyaw ?? r.yaw;
   }
   for (const c of allChars()) {
@@ -984,6 +991,7 @@ function stepMusic(dt) {
 // Team-Auftrag erledigt (von einem anderen Spieler): alle bekommen Lohn und Beförderungsfortschritt
 function onTeamDone(m) { if (m.by === myName() && m.from === net.id) return; const l = Math.round(m.lohn * 0.8); marken(l); save.jobs = (save.jobs || 0) + 1; if (m.s >= 0.5) save.good = (save.good || 0) + 1; const need = [0, 2, 5, 9, 14]; let rg = 0; for (let i = 0; i < need.length; i++) if ((save.good || 0) >= need[i]) rg = i; if (rg > (save.rang || 0)) { save.rang = rg; toast('Beförderung!', 'gold', W('rang')[rg]); } persist(); showMarken(); sendLook(); toast(`Team-Auftrag erledigt: ${m.t}`, 'gold', `Note ${m.note} · +${l} ${W('geld')} (von ${m.by})`); $('teamBox').classList.add('hidden'); }
 function setThief(on) { thiefOn = on; if (on && net.host) thief.place(305, terrainY(305, 250) + 1, 250); }
+mg.initMinigames({ scene, SPOTS_ALL: SPOTS, me, net, bcast, toHost, toPeer, A, toast, marken, hooks: charHooks, SPOTS, bodies, resetPins, respawn, tilt, charById, setCam(y, p, d) { camYaw = y; camPitch = p; if (d) camDist = d; }, panel(on) { if (on && document.pointerLockElement) document.exitPointerLock(); }, leaveVehicle() { if (me.inVeh) exitVehicle(); }, dropHeld() { if (me.held) dropHeld(); } });
 initStory({ scene, me, SPOTS, CAVE, A, LG, save, net, toast, marken, ach, persist, sendLook, toHost, broadcast: m => { if (net.on && net.host) bcast(m); },
   thief: setThief, thiefCaught: () => !!thief.heldBy || (me.held && me.held.type === 'c' && me.held.id === thief.id), urStempel: v => { if (SPOTS.urstempel) SPOTS.urstempel.visible = v; } });
 if (save.story && save.story.step >= 0) applyStory(save.story);

@@ -39,6 +39,7 @@ export function topAt(o, lz) { return o.rise ? o.y0 + (o.y1 - o.y0) * ((lz / o.h
 export function groundAt(x, y, z, step = 0.45) {
   let g = terrainY(x, z), hit = null;
   for (const o of near(x, z)) {
+    if (o.off) continue;
     let top;
     if (o.circle) { if (Math.hypot(x - o.x, z - o.z) > o.r) continue; top = o.y1; }
     else { const [lx, lz] = loc(o, x, z); if (Math.abs(lx) > o.hx || Math.abs(lz) > o.hz) continue; top = topAt(o, lz); }
@@ -51,6 +52,7 @@ export function groundAt(x, y, z, step = 0.45) {
 export function pushOut(p, r, foot, step = 0.45) {
   let nx = 0, nz = 0, hit = null;
   for (const o of near(p.x, p.z)) {
+    if (o.off) continue;
     if (foot > o.y1 - 0.01 && !o.rise) continue;
     if (o.circle) {
       if (foot + step > o.y1) continue;

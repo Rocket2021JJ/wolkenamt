@@ -13,12 +13,13 @@ import { initStory, teamStoryReset, soloStoryRestore, storyStart, applyStory, ho
 import { initJobs, startJob as runJob, stepJob, endJob, jobEvent, hostSpawn, hostFree, J as curJob, prueferState, showPuppet, stepPuppets, teamState, showTeam, teamTick } from './jobs.js';
 import { LAND, setLand, DIA, setDialekt, LANDS, DIALEKTE, npcLines, prueferLine, prueferName, w as W } from './region.js';
 import { terrainY, groundAt, near, SEA, solids } from './solid.js';
-import { bodies, bodyById, stepBodies, drawBodies, populate, respawn, GRAV, KINDS } from './props.js';
+import { bodies, bodyById, stepBodies, drawBodies, populate, respawn, GRAV, KINDS, spawnProp } from './props.js';
 import { Char, chars, RAD } from './chars.js';
 import { Vehicle, vehicles, buildRamps, VKINDS } from './vehicles.js';
 import { net, host as netHost, join as netJoin, bcast, toHost, toPeer, reset as netReset, slotOf, netAvailable, LOCALTEST } from './net.js';
 import { clamp, smooth } from './geo.js';
 import * as mg from './minigames.js';
+import { buildLife, buildTraffic, stepTraffic, buildBirds, stepBirds, hikerRoute, FARMS } from './life.js';
 
 const $ = id => document.getElementById(id);
 const cv = $('cv');
@@ -46,6 +47,7 @@ const SKY = buildSky(scene);
 buildVillage(scene);
 buildRamps(scene);
 buildTrees(scene, (x, z, r) => near(x, z).some(o => !o.circle && Math.abs(x - o.x) < o.hx + r + 2 && Math.abs(z - o.z) < o.hz + r + 2) || Math.hypot(x, z) < 40);
+const LIFE = buildLife(scene); console.log('Strassenrand:', LIFE);
 buildDecor(scene, (x, z, r) => near(x, z).some(o => !o.circle && Math.abs(x - o.x) < o.hx + r + 1 && Math.abs(z - o.z) < o.hz + r + 1));
 populate(scene, SPOTS);
 const FALSCH = [[27, 17, 1.0], [-26, -19, 2.3], [17, -28, -0.4], [-29, 15, 1.5], [-6, 29, 0.2]];
@@ -53,6 +55,7 @@ const vstart = [['auto', 6, 30, 0.2], ['auto', -38, -8, 1.6], ['traktor', -84, 3
 for (const [k, x, z, y] of vstart.concat(SPOTS.vehicles)) new Vehicle(scene, k, x, z, y);
 for (const [x, z, y] of FALSCH) new Vehicle(scene, 'auto', x, z, y).falsch = true;
 for (const rd of RIDES) scene.add(rd.cabin);
+buildTraffic(scene); buildBirds(scene);
 console.log('Welt gebaut in', Math.round(performance.now() - t0), 'ms');
 
 // Goldene Stempel zum Finden
@@ -116,6 +119,11 @@ const LOCALS = [['Kapitän Brändli', 420, -20, 25, 'dienst', ['Ahoi! Die MS Amt
   ['Leuchtturmwärter Jens', 588, 238, 14, 'dienst', ['Oben ist die Aussicht am besten.', 'Das Licht dreht sich nach Fahrplan.']]];
 for (const h of SPOTS.hamlets || []) LOCALS.push([['Frau', 'Herr', 'Grossmutter', 'Onkel'][LOCALS.length % 4] + ' ' + h.name.replace(/(wil|moos|bach|ried|au|hof|egg|ingen|berg|li|en|matt)$/i, '') + 'er', h.x + 4, h.z + 4, 14, HATS[LOCALS.length % 3], ['Willkommen in ' + h.name + '!', 'Hier ist es ruhiger als im Dorf.', 'Bis ins Dorf ist es weit zu Fuss.']]);
 for (const [n, x, z, r, hat, lines] of LOCALS) { const i = npcs.length, c = new Char(scene, NPCCOL[i % NPCCOL.length], { villager: true, hat, hatColor: [PAL.chalet, C.rot, C.blau, PAL.tinte][i % 4], kind: 'npc', id: 'n' + i, name: n }); c.place(x, terrainY(x, z) + 0.5, z); c.voice = A.voiceFor(n); c.home = [x, z]; c.roam = [x, z, r]; c.lines = lines; c.ai.wait = Math.random() * 3; npcs.push(c); }
+// Wanderer auf den Landstrassen
+const HIKERS = ['Wanderer Beat', 'Wanderin Silvia', 'Velofahrer Marco', 'Joggerin Lea', 'Spaziergänger Otto', 'Pilger Franz', 'Wanderin Rosa', 'Hündeler Peter'];
+HIKERS.forEach((n, k) => { const i = npcs.length, rd = hikerRoute(k), seg = (k * 3) % (rd.pts.length - 1), [x, z] = rd.pts[seg]; const c = new Char(scene, NPCCOL[(i + 3) % NPCCOL.length], { villager: true, hat: HATS[k % 3], hatColor: [C.rot, C.blau, PAL.tinte][k % 3], kind: 'npc', id: 'n' + i, name: n }); c.place(x + 4, terrainY(x + 4, z) + 0.5, z); c.voice = A.voiceFor(n); c.path = { rd, seg, dir: k % 2 ? 1 : -1, sp: n.startsWith('Jogg') ? 3.6 : n.startsWith('Velo') ? 4.2 : 1.7 }; c.lines = ['Schöner Tag zum Wandern!', 'Wie weit ist es noch bis zum Hafen?', 'Grüezi! Auch unterwegs?', 'Hier gibt es überall Gummienten, sagt man.', 'Ich laufe die ganze Insel ab!']; npcs.push(c); });
+// Tiere auf den Höfen
+for (const f of FARMS) { for (let k = 0; k < 3; k++) spawnProp(scene, 'kuh', f.pen[0] + (k - 1) * 3, f.pen[1]); for (let k = 0; k < 3; k++) spawnProp(scene, 'huhn', f.x + (k - 1), f.z + 7); }
 const me = new Char(scene, PLAYER_COLS[0], { kind: 'me', id: 'host', name: 'Du' });
 { const [x, z] = SPOTS.spawns[0]; me.place(x, terrainY(x, z) + 0.2, z); me.yaw = Math.PI; }
 const remotes = new Map(); // id -> Char
@@ -151,10 +159,11 @@ cv.addEventListener('mousedown', e => {
   if (!locked) { cv.requestPointerLock && cv.requestPointerLock(); }
   if (placing) { if (e.button === 0) placeNow(); return; }
   if (e.button === 2 && !me.held && inHome() && removeNearestFurn()) return;
+  if (e.button === 0 && mg.mouse('down')) return;
   if (e.button === 0) { mouseDown = true; chargeT = 0; if (!me.held && jobEvent.kind !== 'feuer') { tryGrab(); mouseDown = false; } }
   if (e.button === 2) dropHeld(false);
 });
-addEventListener('mouseup', e => { if (e.button === 0 && mouseDown) { mouseDown = false; if (me.held) throwHeld(); } });
+addEventListener('mouseup', e => { if (e.button === 0 && playing && mg.mouse('up')) return; if (e.button === 0 && mouseDown) { mouseDown = false; if (me.held) throwHeld(); } });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === cv; if (!locked && playing && !LOCALTEST && !window.__test && !mg.panelIsOpen() && !amtOpen && !shopOpen && !formOpen && !reportOn) openMenu(); });
 addEventListener('mousemove', e => { if (!locked) return; camYaw -= e.movementX * 0.0032; camPitch = clamp(camPitch + e.movementY * 0.0026, -0.5, 1.3); lastMouse = performance.now(); });
@@ -538,6 +547,15 @@ const NPC_LINES = npcLines();
 function stepNpc(c, dt) {
   if (c.roam && !c.heldBy && !c.busy) { let near = Math.hypot(me.p.x - c.p.x, me.p.z - c.p.z) < 200; if (!near) for (const r of remotes.values()) if (Math.hypot(r.p.x - c.p.x, r.p.z - c.p.z) < 200) { near = true; break; } if (!near) return; }   // weit weg: Pause
   const A2 = c.ai; let wish = { x: 0, z: 0 };
+  if (c.path && !c.busy && !c.heldBy) { // Wanderer folgen der Strasse am Rand
+    const W = c.path, P = W.rd.pts, a = P[W.seg], b = P[W.seg + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L, off = W.rd.w + 1.6;
+    const tgt = W.dir > 0 ? b : a, tx = tgt[0] + nx * off * W.dir, tz = tgt[1] + nz * off * W.dir, dx = tx - c.p.x, dz = tz - c.p.z, dd = Math.hypot(dx, dz);
+    if (dd < 2.5 || (A2.stuck || 0) > 4) { A2.stuck = 0; W.seg += W.dir; if (W.seg < 0 || W.seg >= P.length - 1) { W.dir *= -1; W.seg = Math.max(0, Math.min(P.length - 2, W.seg)); } }
+    else { wish = { x: dx / dd * W.sp, z: dz / dd * W.sp }; c.tyawOverride = Math.atan2(dx, dz); if (Math.hypot(c.v.x, c.v.z) < 0.4) A2.stuck = (A2.stuck || 0) + dt; else A2.stuck = 0; }
+    const d = Math.hypot(me.p.x - c.p.x, me.p.z - c.p.z); A2.talk = (A2.talk || 0) - dt;
+    if (d < 3.5 && A2.talk <= 0) { A2.talk = 14; const line = c.lines[(R() * c.lines.length) | 0]; A.speak(LG.syllables(LG.translate(line)), c.voice, { gain: 0.6, mood: line.endsWith('?') ? '?' : '!' }); c.bubble = { txt: line, t: 3.4 }; }
+    c.step(dt, wish, false, charHooks); return;
+  }
   if (!c.busy) {
     const d = Math.hypot(me.p.x - c.p.x, me.p.z - c.p.z);
     if (c.thief) { if (!thiefOn) { const hx = 300, hz = 300; if (Math.hypot(c.p.x - hx, c.p.z - hz) > 3) c.place(hx, terrainY(hx, hz) + 1, hz); c.step(dt, { x: 0, z: 0 }, false, charHooks); return; }
@@ -570,7 +588,8 @@ let camD = 1; function blocked(x, y, z) { for (const o of near(x, z)) { if (o.ci
 let shake = 0; const camTarget = new THREE.Vector3(), camPos = new THREE.Vector3();
 function stepCamera(dt) {
   const v = me.inVeh;
-  const focus = v ? tmp.copy(v.p).add(new THREE.Vector3(0, v.kind === 'bus' ? 2.6 : 1.6, 0)) : (inCannon ? tmp.set(inCannon.c.x, inCannon.c.y + 2, inCannon.c.z) : tmp.copy(me.p).add(new THREE.Vector3(0, 1.35, 0)));
+  const mgf = mg.camFocus(tmp);
+  const focus = mgf ? mgf : v ? tmp.copy(v.p).add(new THREE.Vector3(0, v.kind === 'bus' ? 2.6 : 1.6, 0)) : (inCannon ? tmp.set(inCannon.c.x, inCannon.c.y + 2, inCannon.c.z) : tmp.copy(me.p).add(new THREE.Vector3(0, 1.35, 0)));
   if (v && performance.now() - lastMouse > 1200 && Math.abs(v.speed) > 2) { let d = (v.yaw + Math.PI) - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * Math.min(1, dt * 2.2); camPitch += (0.28 - camPitch) * Math.min(1, dt * 1.5); }
   camTarget.lerp(focus, Math.min(1, dt * (v ? 10 : 14)));
   stepInside(dt);
@@ -677,6 +696,7 @@ function tick(dt) {
   if (net.host) {
     for (const c of npcs) { if (c.heldBy) { const p = carriedPos(c); if (p) { c.p.copy(p); c.v.set(0, 0, 0); c.heldT = (c.heldT || 0) + dt; if (c.heldT > 7) { const h = charById(c.heldBy); c.heldBy = null; c.heldT = 0; if (h === me) me.held = null; else if (h) toPeer(h.id, { t: 'lost' }); c.fling(0, 5, 0); } } else c.heldBy = null; } else { c.heldT = 0; stepNpc(c, dt); } }
     // geparkte Fahrzeuge rollen aus (und Seifenkisten den Hang hinunter)
+    stepTraffic(dt, allChars(), { honk: v => honk(v, false) });
     for (const v of vehicles) if (!v.driver) v.step(dt, 0, 0, true, vehHooks); else if (v.driver !== net.id) { /* von Client gesteuert */ }
     stepBodies(dt, hooks);
     interact(dt);
@@ -763,6 +783,7 @@ function render(dt) {
   for (const t of SPOTS.trampolines) { t.k = Math.max(0, t.k - dt * 3); t.mesh.position.y = t.y - 0.02 - Math.sin(t.k * 9) * t.k * 0.25 - (t.y - 0.7 - t.mesh.position.y) * 0; }
   const T = performance.now() / 1000;
   for (const s of stamps) if (s.g.visible) { s.g.rotation.y = T * 2 + s.i; s.g.position.y = s.y + Math.sin(T * 2.5 + s.i) * 0.12; }
+  stepBirds(dt, T);
   for (const cl of SKY.clouds.children) { cl.position.x += cl.userData.v * dt; if (cl.position.x > 700) cl.position.x = -700; }
   for (const b of SPOTS.bells) { if (b.t > 0) b.t -= dt; b.bell.rotation.z = Math.sin(T * 5) * Math.max(0, b.t) * 0.15; }
   { const T = performance.now() / 1000; for (const a of ANIM) { if (a.smoke !== undefined) { const k = ((T * 0.15 + a.smoke / 7) % 1); a.obj.position.y = a.base0 ?? (a.base0 = a.obj.position.y); a.obj.position.y = a.base0 + k * 14 - 7; a.obj.scale.setScalar(0.6 + k * 1.4); a.obj.position.x += Math.sin(T + a.smoke) * 0.003; } else if (a.swing) a.obj.rotation.y = Math.sin(T * a.speed) * a.swing; else a.obj.rotation.y += a.speed * dt; }
@@ -991,7 +1012,7 @@ function stepMusic(dt) {
 // Team-Auftrag erledigt (von einem anderen Spieler): alle bekommen Lohn und Beförderungsfortschritt
 function onTeamDone(m) { if (m.by === myName() && m.from === net.id) return; const l = Math.round(m.lohn * 0.8); marken(l); save.jobs = (save.jobs || 0) + 1; if (m.s >= 0.5) save.good = (save.good || 0) + 1; const need = [0, 2, 5, 9, 14]; let rg = 0; for (let i = 0; i < need.length; i++) if ((save.good || 0) >= need[i]) rg = i; if (rg > (save.rang || 0)) { save.rang = rg; toast('Beförderung!', 'gold', W('rang')[rg]); } persist(); showMarken(); sendLook(); toast(`Team-Auftrag erledigt: ${m.t}`, 'gold', `Note ${m.note} · +${l} ${W('geld')} (von ${m.by})`); $('teamBox').classList.add('hidden'); }
 function setThief(on) { thiefOn = on; if (on && net.host) thief.place(305, terrainY(305, 250) + 1, 250); }
-mg.initMinigames({ scene, SPOTS_ALL: SPOTS, me, net, bcast, toHost, toPeer, A, toast, marken, hooks: charHooks, SPOTS, bodies, resetPins, respawn, tilt, charById, setCam(y, p, d) { camYaw = y; camPitch = p; if (d) camDist = d; }, panel(on) { if (on && document.pointerLockElement) document.exitPointerLock(); }, leaveVehicle() { if (me.inVeh) exitVehicle(); }, dropHeld() { if (me.held) dropHeld(); } });
+mg.initMinigames({ camYaw: () => camYaw, scene, SPOTS_ALL: SPOTS, me, net, bcast, toHost, toPeer, A, toast, marken, hooks: charHooks, SPOTS, bodies, resetPins, respawn, tilt, charById, setCam(y, p, d) { camYaw = y; camPitch = p; if (d) camDist = d; }, panel(on) { if (on && document.pointerLockElement) document.exitPointerLock(); }, leaveVehicle() { if (me.inVeh) exitVehicle(); }, dropHeld() { if (me.held) dropHeld(); } });
 initStory({ scene, me, SPOTS, CAVE, A, LG, save, net, toast, marken, ach, persist, sendLook, toHost, broadcast: m => { if (net.on && net.host) bcast(m); },
   thief: setThief, thiefCaught: () => !!thief.heldBy || (me.held && me.held.type === 'c' && me.held.id === thief.id), urStempel: v => { if (SPOTS.urstempel) SPOTS.urstempel.visible = v; } });
 if (save.story && save.story.step >= 0) applyStory(save.story);

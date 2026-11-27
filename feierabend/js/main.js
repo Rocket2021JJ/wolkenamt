@@ -142,6 +142,7 @@ addEventListener('keydown', e => {
   if (mg.panelIsOpen()) { if (e.code === 'KeyG' || e.code === 'Escape') mg.closePanel(); return; }
   if (e.code === 'KeyG' && playing) { mg.togglePanel(); return; }
   if (e.code === 'KeyF' && playing && mg.action()) return;
+  if (e.code === 'KeyT' && playing && mg.disguise()) return;
   if (e.code === 'KeyF' && playing && inHome() && !placing) { openHomePanel(); return; }
   if (!playing) return;
   if (e.code === 'Tab') { e.preventDefault(); toggleBook(); }

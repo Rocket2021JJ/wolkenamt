@@ -156,3 +156,4 @@ button.big { font-size: 20px; background: var(--red); color: var(--paper); paddi
 #mgBig h1 { font-size: 34px; margin: 0 0 6px; text-shadow: none; color: var(--ink); }
 #mgBig.red h1 { color: var(--red); } #mgBig.blue h1 { color: #2F4E8C; } #mgBig.gold { background: var(--ocker); }
 body.mgOn #tutBox { display: none !important; }
+#mgBlind { position: fixed; inset: 0; background: #22303A; color: var(--paper); z-index: 6; display: none; place-items: center; font-size: 30px; font-weight: bold; }
